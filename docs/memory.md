@@ -4,19 +4,32 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
 
 ---
 
-## Locked Architectural Decisions (Phase 1 & Pre-Slice 1 Revisions)
+## Milestone Status
+
+- **Phase 1 Blueprint**: Complete & Approved.
+- **Slice 1 (`rust/core/` — `sahayak-core`)**: **Complete** — Verification Gate 1 is 100% green on GitHub Actions (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets -- --nocapture`, and `cargo audit`).
+- **Slice 2 (`rust/bridge/` + Android Kotlin Security Bridge)**: Active implementation.
+
+---
+
+## Locked Architectural Decisions
 
 ### ADR-001: Project Identity, Vault Extension & F-Droid Purity
 - **Status**: Locked
-- **Decision**: Project name is **Sahayak**, encrypted vault file extension is **`.sahayak`**, license is **GNU GPL-3.0**, and Android package ID is parameterized as `io.github.<your-github-username>.sahayak` (to be substituted prior to Slice 4 release).
+- **Decision**:
+  - Project Name: **Sahayak**
+  - Vault File Extension: **`.sahayak`**
+  - License: **GNU GPL-3.0**
+  - GitHub Username: **`bitdevcode`**
+  - Permanent Android Package ID: **`io.github.bitdevcode.sahayak`**
+  - Repository URL: **`https://github.com/bitdevcode/Sahayak-Authenticator`**
 - **Invariants**: 100% OSI-approved FOSS only. Zero Google Play Services, zero Firebase, zero Google ML Kit, zero Syncfusion/proprietary libraries, zero `INTERNET` permission, zero `READ_EXTERNAL_STORAGE` permission, `android:allowBackup="false"`, and `FLAG_SECURE` enforced on the app window.
 
 ### ADR-002: Two-Crate Rust Workspace Architecture (`sahayak-core` + `sahayak-bridge`)
-- **Status**: Locked
+- **Status**: Locked & Implemented
 - **Decision**: Split `rust/` into a two-crate Cargo workspace (MSRV `Rust >= 1.85`, Edition `2024`):
-  1. `rust/core/` (`sahayak-core`, pure `rlib`): Contains 100% pure cryptographic primitives, RFC 4226/6238 OTP generation, `otpauth://` URI parsing, `SHYK` v1 envelope framing & re-sealing, inner vault state, Merge/Replace engine, and the `BackoffIntegrityProvider` trait. **Zero** `flutter_rust_bridge` and **zero** `jni` dependencies.
-  2. `rust/bridge/` (`sahayak-bridge`, `cdylib` / `staticlib`, added in Slice 2): Thin adapter depending on `sahayak-core`, `flutter_rust_bridge ^2.13.0`, and `#[cfg(target_os = "android")] jni`.
-- **Slice 1 Guardrail**: Keep `members = ["core"]` in `rust/Cargo.toml` during Slice 1 so `cargo test` and `cargo clippy -- -D warnings` pass cleanly out of the box before Slice 2 adds `"bridge"`.
+  1. `rust/core/` (`sahayak-core`, pure `rlib`): Contains 100% pure cryptographic primitives, RFC 4226/6238 OTP generation, `otpauth://` URI parsing, `SHYK` v1 envelope framing & re-sealing, inner vault state, Merge/Replace engine, and the `BackoffIntegrityProvider` trait. Enforces `#![forbid(unsafe_code)]` with **zero** `flutter_rust_bridge` and **zero** `jni` dependencies.
+  2. `rust/bridge/` (`sahayak-bridge`, `cdylib` / `staticlib` / `rlib`): Thin FFI + Android JNI adapter depending on `sahayak-core`, `flutter_rust_bridge ^2.13.0`, and `#[cfg(target_os = "android")] jni ^0.21.1`. Workspace sets `unsafe_code = "deny"`, with `unsafe` allowed strictly inside `rust/bridge/src/jni_bio_bridge.rs` accompanied by explicit `// SAFETY:` comments.
 
 ### ADR-003: Coherent RustCrypto Dependency Generation & Modern Flutter Versions
 - **Status**: Locked
@@ -28,31 +41,31 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
   - **Riverpod 3 Auth Safety**: Explicitly disable Riverpod 3's automatic provider retry (`retry: (_, __) => null`) on all auth, unlock, and password-verification providers so failed password attempts never auto-retry or silently trigger backoff lockouts.
 
 ### ADR-004: Technically Accurate FFI Zero-Secret Boundary
-- **Status**: Locked
+- **Status**: Locked & Implemented
 - **Decision**:
-  - **Rust -> Dart (Outbound)**: Strictly zero-secret. Long-lived Base32 seeds, master passwords, KEKs, DEKs, `bio_slot_secret`, and biometric slot header metadata (`key_alias`, `iv`, `wrapped_bio_secret`) **never** cross from Rust into Dart memory. Dart receives only display metadata (`AccountSummaryDto`), live OTP outputs (`LiveOtpDto`), vault status, and typed errors.
+  - **Rust -> Dart (Outbound)**: Strictly zero-secret. Long-lived Base32 seeds, master passwords, KEKs, DEKs, `bio_slot_secret`, and biometric slot header metadata (`key_alias`, `iv`, `wrapped_bio_secret`) **never** cross from Rust into Dart memory. Dart receives only display metadata (`AccountSummaryDto`), live OTP outputs (`LiveOtpDto`), vault status (`VaultStatusDto`), `ParsedOtpUriPreviewDto`, `RestorePreviewDto`, and typed `VaultError`s.
   - **Dart -> Rust (Inbound)**: Transient user inputs from onboarding, unlock, manual entry, or `flutter_zxing` QR scanning pass strictly one-way into Rust, are cleared immediately from Dart `TextEditingController`s on submit, and move immediately into `Zeroizing<T>` buffers inside `sahayak-core`.
 
 ### ADR-005: Biometric Slot Isolation, Key Invalidation & Android API 26+ Compatibility
-- **Status**: Locked
+- **Status**: Locked & Implemented (Slice 2)
 - **Decision**:
   - Set `minSdk = 26` (Android 8.0+).
-  - Enforce `setInvalidatedByBiometricEnrollment(true)` on Android Keystore biometric keys. Enrolling or removing a device biometric permanently invalidates the key (`KeyPermanentlyInvalidatedException`), clearing the stale slot and requiring master password re-unlock.
+  - Enforce `setInvalidatedByBiometricEnrollment(true)` on Android Keystore biometric keys. Enrolling or removing a device biometric permanently invalidates the key (`KeyPermanentlyInvalidatedException`), clearing the stale alias/slot and requiring master password re-unlock.
   - Gate `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` behind `Build.VERSION.SDK_INT >= Build.VERSION_CODES.R` (API 30+), falling back to `setUserAuthenticationValidityDurationSeconds(-1)` on API 26–29.
   - Wrap **both** StrongBox key generation (`KeyGenerator.generateKey()`) **and** `Cipher.init()` in automatic TEE fallback handling (`StrongBoxUnavailableException` / `ProviderException`).
-  - Keep all biometric slot header metadata out of Dart via direct Kotlin <-> Rust JNI (`nativeReadBiometricSlotHeader` and `nativeEnrollBiometricSlot` accepting `(vaultPath, keyAlias, securityLevel, ivBytes, wrappedBioSecretBytes, plaintextBioSecretBytes)`).
+  - Keep all biometric slot header metadata out of Dart via direct Kotlin <-> Rust JNI (`nativeReadBiometricSlotHeader`, `nativeEnrollBiometricSlot`, and `nativeUnlockWithBiometricSecret` on `io.github.bitdevcode.sahayak.RustBioJni`).
 
 ### ADR-006: Platform-Agnostic `BackoffIntegrityProvider` & Unified Unlock Enforcement
-- **Status**: Locked
+- **Status**: Locked & Implemented
 - **Decision**:
   - Define `BackoffIntegrityProvider` trait in `rust/core/src/vault/backoff.rs` so Android uses Keystore `HmacSHA256` + monotonic `elapsedRealtime()` + `BOOT_COUNT`, while Windows/Linux can plug in native integrity providers in v1.5/v2.0 and tests inject deterministic mocks.
-  - Enforce 5-attempt exponential backoff (`5 -> 30s`, `6 -> 2m`, `7+ -> 15m`) directly inside `unlock_vault_with_password` (as well as password-verified `change_master_password` and `export_encrypted_backup_bytes`).
+  - Enforce 5-attempt exponential backoff (`5 -> 30s`, `6 -> 2m`, `7+ -> 15m`) directly inside `unlock_vault_with_password`, `unlock_vault_with_biometric_secret`, `change_master_password`, and `export_encrypted_backup_bytes`.
   - Persist `backoff_state.json` atomically (`write .tmp` -> `sync_all()` -> `rename()`).
   - **Active-Session Lockout Hardening**: If `change_master_password` or `export_encrypted_backup_bytes` hits the 5-attempt lockout threshold while the vault is unlocked, immediately lock and zeroize the in-memory `UnlockedVault` session.
   - **Restore Sentinel Initialization**: When `execute_backup_restore` runs a first-launch or `Replace` restore, register the restored `vault_id` sentinel via `BackoffIntegrityProvider` and atomically initialize a clean `backoff_state.json`.
 
 ### ADR-007: Mandatory Full Payload Re-Sealing on Header Mutations & Export/Restore Guards
-- **Status**: Locked
+- **Status**: Locked & Implemented
 - **Decision**:
   - Because `AAD_payload = magic || format_version || header_len || raw_header_bytes`, any operation modifying `header_bytes` (`change_master_password`, `enroll_biometric_slot`, `disable_biometric_slot`, `export_encrypted_backup_bytes`) **must** generate a fresh 24-byte CSPRNG `payload_nonce` (plus a fresh 16-byte Argon2id salt and 24-byte `wrap_nonce` on password change) and re-encrypt the inner vault payload under the updated `AAD_payload`.
   - `export_encrypted_backup_bytes` requires master password confirmation before stripping device-local biometric slots and sealing the portable backup.
@@ -65,8 +78,8 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
   2. **Argon2id Budget**: Locked at `m=65536 KiB (64 MiB), t=3, p=1`, unique 16-byte CSPRNG salt for all v1 vaults.
   3. **SAF Export Filename**: Default to timestamped `sahayak-backup-YYYYMMDD-HHMM.sahayak` to prevent accidental overwrites while permitting explicit SAF overwrite selection.
 
-### ADR-009: Slice 2 Integration Prep Notes (`sahayak-bridge` & Android Kotlin)
-- **Status**: Planned for Slice 2
-- **Notes**:
-  - **JNI `JavaVM` & `BackoffMacManager` Caching**: At Android startup (`JNI_OnLoad` / native init hook), `sahayak-bridge` will cache a process-wide `JavaVM` handle and a JNI `GlobalRef` to `BackoffMacManager`. This allows Rust `flutter_rust_bridge` worker threads to attach (`vm.attach_current_thread()`) and invoke Android's `BackoffIntegrityProvider` cleanly without requiring an Activity context on every FFI call.
-  - **Biometric Slot Removal Coordination (`deleteBiometricKey`)**: When the user disables biometric unlock in Settings, Kotlin's `deleteBiometricKey` removes the Android Keystore key alias first, and Dart then invokes FRB `disable_biometric_slot(vaultPath)` so Rust removes the biometric slot from the header and performs a full payload re-seal with a fresh 24-byte `payload_nonce`.
+### ADR-009: Slice 2 JNI Runtime Caching & Biometric Disable Coordination
+- **Status**: Implemented (Slice 2)
+- **Decision**:
+  - **JNI `JavaVM` & `BackoffMacManager` Caching**: At Android startup (`MainActivity.onCreate`), Kotlin calls `RustBioJni.nativeInitAndroidRuntime(backoffMacManager)`, which caches `JavaVM` and a JNI `GlobalRef` to `BackoffMacManager` inside `sahayak-bridge`. Rust FRB worker threads attach via `vm.attach_current_thread()` to execute Android Keystore `HmacSHA256` and monotonic clock checks cleanly.
+  - **Biometric Slot Removal Coordination (`deleteBiometricKey`)**: When disabling biometrics in Settings or cleaning up stale keys on vault replace, Kotlin deletes the Android Keystore alias via `KeystoreBiometricManager.deleteBiometricKey(vaultPath)` first, and Dart then invokes FRB `disable_biometric_slot(vaultPath)` to remove the header slot and re-seal the vault payload under a fresh 24-byte `payload_nonce`.

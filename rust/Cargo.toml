@@ -1,18 +1,19 @@
 [workspace]
 resolver = "2"
-# Slice 1 contains only the pure Rust cryptographic & OTP core crate.
-# Slice 2 will add "bridge" (sahayak-bridge) for flutter_rust_bridge & Android JNI.
-members = ["core"]
+members = ["core", "bridge"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "GPL-3.0-only"
-repository = "https://github.com/YOUR_GITHUB_USERNAME/Sahayak-Authenticator"
+repository = "https://github.com/bitdevcode/Sahayak-Authenticator"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# sahayak-core enforces #![forbid(unsafe_code)] at its crate root.
+# sahayak-bridge inherits deny(unsafe_code) and scopes #[allow(unsafe_code)]
+# strictly to Android JNI boundary functions with explicit // SAFETY: comments.
+unsafe_code = "deny"
 missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]

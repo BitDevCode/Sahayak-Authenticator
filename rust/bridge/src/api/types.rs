@@ -1,0 +1,340 @@
+use core::fmt;
+
+use sahayak_core::otp::{HashAlgorithm, OtpType};
+use sahayak_core::otpauth::OtpAuthPreview;
+use sahayak_core::vault::merge::{
+    ConflictResolutionChoice, RestoreConflict, RestoreMode, RestorePreview,
+};
+use sahayak_core::vault::model::{
+    AccountSummary, LiveOtp, ManualAccountInput, UpdateAccountMetadataInput, VaultStatus,
+};
+use uuid::Uuid;
+use zeroize::Zeroizing;
+
+/// Supported OTP protocol types across the FFI boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OtpTypeDto {
+    Totp,
+    Hotp,
+}
+
+impl From<OtpType> for OtpTypeDto {
+    fn from(value: OtpType) -> Self {
+        match value {
+            OtpType::Totp => Self::Totp,
+            OtpType::Hotp => Self::Hotp,
+        }
+    }
+}
+
+impl From<OtpTypeDto> for OtpType {
+    fn from(value: OtpTypeDto) -> Self {
+        match value {
+            OtpTypeDto::Totp => Self::Totp,
+            OtpTypeDto::Hotp => Self::Hotp,
+        }
+    }
+}
+
+/// Supported HMAC hash algorithms across the FFI boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HashAlgorithmDto {
+    Sha1,
+    Sha256,
+    Sha512,
+}
+
+impl From<HashAlgorithm> for HashAlgorithmDto {
+    fn from(value: HashAlgorithm) -> Self {
+        match value {
+            HashAlgorithm::Sha1 => Self::Sha1,
+            HashAlgorithm::Sha256 => Self::Sha256,
+            HashAlgorithm::Sha512 => Self::Sha512,
+        }
+    }
+}
+
+impl From<HashAlgorithmDto> for HashAlgorithm {
+    fn from(value: HashAlgorithmDto) -> Self {
+        match value {
+            HashAlgorithmDto::Sha1 => Self::Sha1,
+            HashAlgorithmDto::Sha256 => Self::Sha256,
+            HashAlgorithmDto::Sha512 => Self::Sha512,
+        }
+    }
+}
+
+/// Secret-free account metadata returned outbound to Dart.
+///
+/// Plaintext Base32 secrets are intentionally omitted and never leave Rust.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountSummaryDto {
+    pub id: String,
+    pub issuer: String,
+    pub account_name: String,
+    pub otp_type: OtpTypeDto,
+    pub algorithm: HashAlgorithmDto,
+    pub digits: u8,
+    pub period: u32,
+    pub counter: u64,
+    pub tags: Vec<String>,
+    pub pinned: bool,
+    pub updated_at: i64,
+}
+
+impl From<AccountSummary> for AccountSummaryDto {
+    fn from(value: AccountSummary) -> Self {
+        Self {
+            id: value.id.to_string(),
+            issuer: value.issuer,
+            account_name: value.account_name,
+            otp_type: value.otp_type.into(),
+            algorithm: value.algorithm.into(),
+            digits: value.digits,
+            period: value.period,
+            counter: value.counter,
+            tags: value.tags,
+            pinned: value.pinned,
+            updated_at: value.updated_at,
+        }
+    }
+}
+
+/// Live computed OTP code and countdown metadata returned outbound to Dart.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveOtpDto {
+    pub account_id: String,
+    pub formatted_code: String,
+    pub raw_code: String,
+    pub period_seconds: u32,
+    pub remaining_seconds: u32,
+    pub progress: f64,
+    pub is_expiring_soon: bool,
+}
+
+impl From<LiveOtp> for LiveOtpDto {
+    fn from(value: LiveOtp) -> Self {
+        Self {
+            account_id: value.account_id.to_string(),
+            formatted_code: value.formatted_code,
+            raw_code: value.raw_code,
+            period_seconds: value.period_seconds,
+            remaining_seconds: value.remaining_seconds,
+            progress: value.progress,
+            is_expiring_soon: value.is_expiring_soon,
+        }
+    }
+}
+
+/// Secret-free vault status returned outbound to Dart.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VaultStatusDto {
+    pub exists: bool,
+    pub is_unlocked: bool,
+    pub biometric_slot_present: bool,
+    pub account_count: u32,
+    pub lockout_remaining_seconds: u64,
+    pub failed_attempts: u32,
+}
+
+impl From<VaultStatus> for VaultStatusDto {
+    fn from(value: VaultStatus) -> Self {
+        Self {
+            exists: value.exists,
+            is_unlocked: value.is_unlocked,
+            biometric_slot_present: value.biometric_slot_present,
+            account_count: value.account_count,
+            lockout_remaining_seconds: value.lockout_remaining_seconds,
+            failed_attempts: value.failed_attempts,
+        }
+    }
+}
+
+/// Transient one-way inbound input for manually adding an account.
+///
+/// Dart clears its input controller immediately after submission; Rust moves
+/// `secret_base32` straight into a `Zeroizing<String>` buffer.
+#[derive(Clone, PartialEq, Eq)]
+pub struct AddAccountInputDto {
+    pub issuer: String,
+    pub account_name: String,
+    pub secret_base32: String,
+    pub otp_type: OtpTypeDto,
+    pub algorithm: HashAlgorithmDto,
+    pub digits: u8,
+    pub period: u32,
+    pub counter: u64,
+    pub tags: Vec<String>,
+}
+
+impl fmt::Debug for AddAccountInputDto {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AddAccountInputDto")
+            .field("issuer", &self.issuer)
+            .field("account_name", &self.account_name)
+            .field("secret_base32", &"[REDACTED]")
+            .field("otp_type", &self.otp_type)
+            .field("algorithm", &self.algorithm)
+            .field("digits", &self.digits)
+            .field("period", &self.period)
+            .field("counter", &self.counter)
+            .field("tags", &self.tags)
+            .finish()
+    }
+}
+
+impl From<AddAccountInputDto> for ManualAccountInput {
+    fn from(value: AddAccountInputDto) -> Self {
+        Self {
+            issuer: value.issuer,
+            account_name: value.account_name,
+            secret_base32: Zeroizing::new(value.secret_base32),
+            otp_type: value.otp_type.into(),
+            algorithm: value.algorithm.into(),
+            digits: value.digits,
+            period: value.period,
+            counter: value.counter,
+            tags: value.tags,
+        }
+    }
+}
+
+/// Inbound metadata update payload for an existing account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateAccountMetadataInputDto {
+    pub id: String,
+    pub issuer: String,
+    pub account_name: String,
+    pub tags: Vec<String>,
+    pub pinned: bool,
+}
+
+impl TryFrom<UpdateAccountMetadataInputDto> for UpdateAccountMetadataInput {
+    type Error = sahayak_core::VaultError;
+
+    fn try_from(value: UpdateAccountMetadataInputDto) -> Result<Self, Self::Error> {
+        let id = Uuid::parse_str(&value.id).map_err(|_| {
+            sahayak_core::VaultError::InvalidAccountParameters {
+                reason: "invalid account UUID".to_owned(),
+            }
+        })?;
+        Ok(Self {
+            id,
+            issuer: value.issuer,
+            account_name: value.account_name,
+            tags: value.tags,
+            pinned: value.pinned,
+        })
+    }
+}
+
+/// Secret-free `otpauth://` URI preview returned outbound to Dart before saving.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedOtpUriPreviewDto {
+    pub issuer: String,
+    pub account_name: String,
+    pub otp_type: OtpTypeDto,
+    pub algorithm: HashAlgorithmDto,
+    pub digits: u8,
+    pub period: u32,
+    pub counter: u64,
+}
+
+impl From<OtpAuthPreview> for ParsedOtpUriPreviewDto {
+    fn from(value: OtpAuthPreview) -> Self {
+        Self {
+            issuer: value.issuer,
+            account_name: value.account_name,
+            otp_type: value.otp_type.into(),
+            algorithm: value.algorithm.into(),
+            digits: value.digits,
+            period: value.period,
+            counter: value.counter,
+        }
+    }
+}
+
+/// Restore strategy across the FFI boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RestoreModeDto {
+    Merge,
+    Replace,
+}
+
+impl From<RestoreModeDto> for RestoreMode {
+    fn from(value: RestoreModeDto) -> Self {
+        match value {
+            RestoreModeDto::Merge => Self::Merge,
+            RestoreModeDto::Replace => Self::Replace,
+        }
+    }
+}
+
+/// Secret-free conflict record returned outbound during Merge backup inspection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestoreConflictDto {
+    pub account_id: String,
+    pub local_issuer: String,
+    pub local_account_name: String,
+    pub local_updated_at: i64,
+    pub incoming_issuer: String,
+    pub incoming_account_name: String,
+    pub incoming_updated_at: i64,
+}
+
+impl From<RestoreConflict> for RestoreConflictDto {
+    fn from(value: RestoreConflict) -> Self {
+        Self {
+            account_id: value.account_id.to_string(),
+            local_issuer: value.local_issuer,
+            local_account_name: value.local_account_name,
+            local_updated_at: value.local_updated_at,
+            incoming_issuer: value.incoming_issuer,
+            incoming_account_name: value.incoming_account_name,
+            incoming_updated_at: value.incoming_updated_at,
+        }
+    }
+}
+
+/// Secret-free summary returned outbound before executing a backup restore.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestorePreviewDto {
+    pub incoming_total: u32,
+    pub new_accounts: u32,
+    pub conflicts: Vec<RestoreConflictDto>,
+}
+
+impl From<RestorePreview> for RestorePreviewDto {
+    fn from(value: RestorePreview) -> Self {
+        Self {
+            incoming_total: value.incoming_total,
+            new_accounts: value.new_accounts,
+            conflicts: value.conflicts.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// Per-conflict user resolution choice passed inbound to Merge restore.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConflictResolutionChoiceDto {
+    KeepLocal,
+    UseIncoming,
+    KeepBothAsNewCopy,
+}
+
+impl From<ConflictResolutionChoiceDto> for ConflictResolutionChoice {
+    fn from(value: ConflictResolutionChoiceDto) -> Self {
+        match value {
+            ConflictResolutionChoiceDto::KeepLocal => Self::KeepLocal,
+            ConflictResolutionChoiceDto::UseIncoming => Self::UseIncoming,
+            ConflictResolutionChoiceDto::KeepBothAsNewCopy => Self::KeepBothAsNewCopy,
+        }
+    }
+}
+
+/// FRB-friendly conflict resolution pair for Merge backup restore.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConflictResolutionEntryDto {
+    pub account_id: String,
+    pub choice: ConflictResolutionChoiceDto,
+}

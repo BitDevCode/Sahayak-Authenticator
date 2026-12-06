@@ -1,0 +1,249 @@
+package io.github.bitdevcode.sahayak
+
+import android.os.Bundle
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * Main Flutter Android host activity enforcing Sahayak's Android platform security invariants:
+ * - Extends `FlutterFragmentActivity` for `BiometricPrompt` and `ActivityResultContracts`.
+ * - Enforces `FLAG_SECURE` unconditionally in `onCreate` to block screenshots, screen recording,
+ *   and Recent Apps thumbnail leakage.
+ * - Initializes the Rust Android runtime (`JavaVM` + `BackoffMacManager` global ref) before any
+ *   vault FFI calls occur.
+ * - Exposes a hardened `MethodChannel` (`io.github.bitdevcode.sahayak/platform_security`) with
+ *   strict zero-secret boundary semantics.
+ */
+class MainActivity : FlutterFragmentActivity() {
+    private lateinit var backoffMacManager: BackoffMacManager
+    private lateinit var keystoreBiometricManager: KeystoreBiometricManager
+    private lateinit var sensitiveClipboardManager: SensitiveClipboardManager
+    private lateinit var safDocumentManager: SafDocumentManager
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Block screenshots, screen recordings, and Recent Apps preview snapshots by default.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+
+        backoffMacManager = BackoffMacManager(applicationContext)
+        keystoreBiometricManager = KeystoreBiometricManager(
+            keystoreBackend = AndroidKeystoreCipherBackend(applicationContext),
+            promptGateway = AndroidBiometricPromptGateway(this),
+            rustBioBridge = RustBioJni,
+        )
+        sensitiveClipboardManager = SensitiveClipboardManager(
+            clipboardAdapter = AndroidClipboardAdapter(applicationContext),
+        )
+        safDocumentManager = SafDocumentManager(activity = this)
+
+        val initStatus = RustBioJni.initAndroidRuntime(backoffMacManager)
+        check(initStatus == RustBioJni.STATUS_OK) {
+            "Failed to initialize Sahayak native Android runtime (status=$initStatus)"
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            PLATFORM_SECURITY_CHANNEL,
+        ).setMethodCallHandler(::handleMethodCall)
+    }
+
+    override fun onDestroy() {
+        if (::safDocumentManager.isInitialized) {
+            safDocumentManager.shutdown()
+        }
+        super.onDestroy()
+    }
+
+    private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "setFlagSecure" -> handleSetFlagSecure(call, result)
+            "copySensitiveOtp" -> handleCopySensitiveOtp(call, result)
+            "clearSensitiveClipboard" -> {
+                sensitiveClipboardManager.clearNowIfOwned()
+                result.success(null)
+            }
+            "getBiometricCapability" -> {
+                result.success(keystoreBiometricManager.getBiometricCapability().wireValue)
+            }
+            "enableBiometricUnlock" -> handleEnableBiometricUnlock(call, result)
+            "unlockWithBiometrics" -> handleUnlockWithBiometrics(call, result)
+            "deleteBiometricKey" -> handleDeleteBiometricKey(call, result)
+            "readActiveBiometricAlias" -> handleReadActiveBiometricAlias(call, result)
+            "cleanupStaleBiometricAlias" -> handleCleanupStaleBiometricAlias(call, result)
+            "exportBackupViaSaf" -> handleExportBackupViaSaf(call, result)
+            "importBackupViaSaf" -> handleImportBackupViaSaf(result)
+            "pickQrImageViaPhotoPicker" -> handlePickQrImageViaPhotoPicker(result)
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun handleSetFlagSecure(call: MethodCall, result: MethodChannel.Result) {
+        val enabled = call.argument<Boolean>("enabled") ?: true
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        result.success(enabled)
+    }
+
+    private fun handleCopySensitiveOtp(call: MethodCall, result: MethodChannel.Result) {
+        val code = call.argument<String>("code")
+        if (code.isNullOrEmpty()) {
+            result.error("invalid_input", "Verification code must not be empty", null)
+            return
+        }
+        val label = call.argument<String>("label") ?: SensitiveClipboardManager.DEFAULT_CLIP_LABEL
+        val clearAfterMs = call.argument<Number>("clearAfterMs")?.toLong()
+            ?: SensitiveClipboardManager.DEFAULT_CLEAR_AFTER_MS
+        sensitiveClipboardManager.copySensitiveOtp(
+            code = code,
+            label = label,
+            clearAfterMs = clearAfterMs,
+        )
+        result.success(true)
+    }
+
+    private fun handleEnableBiometricUnlock(call: MethodCall, result: MethodChannel.Result) {
+        val vaultPath = call.argument<String>("vaultPath")
+        val nowUnixS = call.argument<Number>("nowUnixS")?.toLong()
+        val promptTitle = call.argument<String>("promptTitle") ?: "Enable Biometric Unlock"
+        val promptSubtitle = call.argument<String>("promptSubtitle")
+            ?: "Authenticate to bind your vault to device biometrics"
+        val negativeButtonText = call.argument<String>("negativeButtonText") ?: "Cancel"
+
+        if (vaultPath.isNullOrBlank() || nowUnixS == null) {
+            result.error("invalid_input", "vaultPath and nowUnixS are required", null)
+            return
+        }
+
+        keystoreBiometricManager.enableBiometricUnlock(
+            vaultPath = vaultPath,
+            nowUnixS = nowUnixS,
+            promptTitle = promptTitle,
+            promptSubtitle = promptSubtitle,
+            negativeButtonText = negativeButtonText,
+        ) { outcome ->
+            when (outcome) {
+                is BiometricOperationResult.Success -> result.success(
+                    mapOf(
+                        "ok" to true,
+                        "securityLevel" to outcome.securityLevel,
+                    ),
+                )
+                is BiometricOperationResult.Failure -> result.error(
+                    outcome.code,
+                    outcome.message,
+                    null,
+                )
+            }
+        }
+    }
+
+    private fun handleUnlockWithBiometrics(call: MethodCall, result: MethodChannel.Result) {
+        val vaultPath = call.argument<String>("vaultPath")
+        val backoffPath = call.argument<String>("backoffPath")
+        val promptTitle = call.argument<String>("promptTitle") ?: "Unlock Sahayak"
+        val promptSubtitle = call.argument<String>("promptSubtitle")
+            ?: "Authenticate to unlock your 2FA vault"
+        val negativeButtonText = call.argument<String>("negativeButtonText") ?: "Use Master Password"
+
+        if (vaultPath.isNullOrBlank() || backoffPath.isNullOrBlank()) {
+            result.error("invalid_input", "vaultPath and backoffPath are required", null)
+            return
+        }
+
+        keystoreBiometricManager.unlockWithBiometrics(
+            vaultPath = vaultPath,
+            backoffPath = backoffPath,
+            promptTitle = promptTitle,
+            promptSubtitle = promptSubtitle,
+            negativeButtonText = negativeButtonText,
+        ) { outcome ->
+            when (outcome) {
+                is BiometricOperationResult.Success -> result.success(true)
+                is BiometricOperationResult.Failure -> result.error(
+                    outcome.code,
+                    outcome.message,
+                    null,
+                )
+            }
+        }
+    }
+
+    private fun handleDeleteBiometricKey(call: MethodCall, result: MethodChannel.Result) {
+        val vaultPath = call.argument<String>("vaultPath")
+        if (vaultPath.isNullOrBlank()) {
+            result.error("invalid_input", "vaultPath is required", null)
+            return
+        }
+        val deleted = keystoreBiometricManager.deleteBiometricKey(vaultPath)
+        result.success(deleted)
+    }
+
+    private fun handleReadActiveBiometricAlias(call: MethodCall, result: MethodChannel.Result) {
+        val vaultPath = call.argument<String>("vaultPath")
+        if (vaultPath.isNullOrBlank()) {
+            result.error("invalid_input", "vaultPath is required", null)
+            return
+        }
+        result.success(keystoreBiometricManager.readActiveBiometricAlias(vaultPath))
+    }
+
+    private fun handleCleanupStaleBiometricAlias(call: MethodCall, result: MethodChannel.Result) {
+        val keyAlias = call.argument<String>("keyAlias")
+        if (keyAlias.isNullOrBlank()) {
+            result.success(false)
+            return
+        }
+        keystoreBiometricManager.cleanupStaleAlias(keyAlias)
+        result.success(true)
+    }
+
+    private fun handleExportBackupViaSaf(call: MethodCall, result: MethodChannel.Result) {
+        val bytes = call.argument<ByteArray>("bytes")
+        val suggestedFileName = call.argument<String>("suggestedFileName")
+        if (bytes == null) {
+            result.error("invalid_input", "Backup bytes are required", null)
+            return
+        }
+        safDocumentManager.exportBackup(bytes, suggestedFileName) { outcome ->
+            when (outcome) {
+                is SafOperationResult.Success -> result.success(true)
+                is SafOperationResult.Cancelled -> result.success(false)
+                is SafOperationResult.Error -> result.error(outcome.code, outcome.message, null)
+            }
+        }
+    }
+
+    private fun handleImportBackupViaSaf(result: MethodChannel.Result) {
+        safDocumentManager.importBackup { outcome ->
+            when (outcome) {
+                is SafOperationResult.Success -> result.success(outcome.value)
+                is SafOperationResult.Cancelled -> result.success(null)
+                is SafOperationResult.Error -> result.error(outcome.code, outcome.message, null)
+            }
+        }
+    }
+
+    private fun handlePickQrImageViaPhotoPicker(result: MethodChannel.Result) {
+        safDocumentManager.pickQrImage { outcome ->
+            when (outcome) {
+                is SafOperationResult.Success -> result.success(outcome.value)
+                is SafOperationResult.Cancelled -> result.success(null)
+                is SafOperationResult.Error -> result.error(outcome.code, outcome.message, null)
+            }
+        }
+    }
+
+    companion object {
+        const val PLATFORM_SECURITY_CHANNEL = "io.github.bitdevcode.sahayak/platform_security"
+    }
+}
