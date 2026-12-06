@@ -152,7 +152,7 @@ Sahayak-Authenticator/
 - **Rust:** `>= 1.85` (Edition 2024) with `rustfmt`, `clippy`, Android targets (`aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android`), `cargo-ndk`, and `cargo-audit`
 - **Flutter & Dart:** Flutter `>= 3.41` (CI-verified on `3.50.2`, Dart SDK `>= 3.9.0 < 4.0.0`)
 - **Codegen:** `flutter_rust_bridge_codegen` pinned to `2.13.0`
-- **Android Build Stack:** JDK 17 (Temurin), Gradle `9.5.0`, AGP `9.3.1`, Kotlin `2.4.20`, Android SDK Platform `36` (`minSdk 26`), Android NDK `28.2.13676358`
+- **Android Build Stack:** JDK 21 (Temurin), Gradle `9.5.0`, AGP `9.3.1`, Kotlin `2.4.20`, Android SDK Platform `36` (`minSdk 26`), Android NDK `28.2.13676358`
 
 ### 1. Verify Rust Core & Bridge
 
