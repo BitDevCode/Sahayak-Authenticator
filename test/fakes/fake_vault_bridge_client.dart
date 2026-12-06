@@ -1,0 +1,531 @@
+import 'dart:typed_data';
+
+import 'package:sahayak/core/errors/app_failure.dart';
+import 'package:sahayak/core/ffi/vault_bridge_client.dart';
+import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/platform/android_security_channel.dart';
+import 'package:sahayak/features/account_editor/data/qr_image_decoder.dart';
+import 'package:sahayak/features/vault_home/domain/vault_home_state.dart';
+
+/// Deterministic in-memory `VaultBridgeClient` for Riverpod unit & widget tests.
+final class FakeVaultBridgeClient implements VaultBridgeClient {
+  FakeVaultBridgeClient({
+    this.exists = false,
+    this.isUnlocked = false,
+    this.biometricSlotPresent = false,
+    this.masterPassword = 'correct-horse-battery',
+    this.lockoutRemainingSeconds = 0,
+    this.failedAttempts = 0,
+    List<AccountSummary>? initialAccounts,
+    Map<String, LiveOtp>? initialLiveOtps,
+  }) : accounts = List<AccountSummary>.of(initialAccounts ?? const []),
+       liveOtpsById = Map<String, LiveOtp>.of(initialLiveOtps ?? const {});
+
+  bool exists;
+  bool isUnlocked;
+  bool biometricSlotPresent;
+  String masterPassword;
+  int lockoutRemainingSeconds;
+  int failedAttempts;
+  final List<AccountSummary> accounts;
+  final Map<String, LiveOtp> liveOtpsById;
+
+  int lockCallCount = 0;
+  int disableBiometricSlotCallCount = 0;
+  final List<String> callLog = <String>[];
+  RestorePreview nextRestorePreview = const RestorePreview(
+    incomingTotal: 1,
+    newAccounts: 1,
+    conflicts: [],
+  );
+
+  VaultStatus _status() => VaultStatus(
+    exists: exists,
+    isUnlocked: isUnlocked,
+    biometricSlotPresent: biometricSlotPresent,
+    accountCount: accounts.length,
+    lockoutRemainingSeconds: lockoutRemainingSeconds,
+    failedAttempts: failedAttempts,
+  );
+
+  @override
+  Future<VaultStatus> getVaultStatus({
+    required String vaultPath,
+    required String backoffPath,
+  }) async => _status();
+
+  @override
+  Future<VaultStatus> createVault({
+    required String vaultPath,
+    required String backoffPath,
+    required String masterPassword,
+    required int nowUnixS,
+  }) async {
+    if (masterPassword.length < 12) {
+      throw const WeakPasswordFailure(minLength: 12);
+    }
+    exists = true;
+    isUnlocked = true;
+    this.masterPassword = masterPassword;
+    failedAttempts = 0;
+    lockoutRemainingSeconds = 0;
+    return _status();
+  }
+
+  @override
+  Future<VaultStatus> unlockVaultWithPassword({
+    required String vaultPath,
+    required String backoffPath,
+    required String masterPassword,
+  }) async {
+    if (lockoutRemainingSeconds > 0) {
+      throw LockedOutFailure(remainingSeconds: lockoutRemainingSeconds);
+    }
+    if (masterPassword != this.masterPassword) {
+      failedAttempts += 1;
+      if (failedAttempts >= 5) {
+        lockoutRemainingSeconds = failedAttempts == 5
+            ? 30
+            : (failedAttempts == 6 ? 120 : 900);
+      }
+      throw AuthenticationFailedFailure(
+        failedAttempts: failedAttempts,
+        lockoutRemainingSeconds: lockoutRemainingSeconds,
+      );
+    }
+    isUnlocked = true;
+    failedAttempts = 0;
+    lockoutRemainingSeconds = 0;
+    return _status();
+  }
+
+  @override
+  Future<void> lockVault() async {
+    lockCallCount += 1;
+    callLog.add('lockVault');
+    isUnlocked = false;
+  }
+
+  @override
+  Future<void> changeMasterPassword({
+    required String vaultPath,
+    required String backoffPath,
+    required String currentPassword,
+    required String newPassword,
+    required int nowUnixS,
+  }) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    if (currentPassword != masterPassword) {
+      failedAttempts += 1;
+      if (failedAttempts >= 5) {
+        isUnlocked = false;
+        lockoutRemainingSeconds = 30;
+      }
+      throw AuthenticationFailedFailure(
+        failedAttempts: failedAttempts,
+        lockoutRemainingSeconds: lockoutRemainingSeconds,
+      );
+    }
+    if (newPassword.length < 12) {
+      throw const WeakPasswordFailure(minLength: 12);
+    }
+    masterPassword = newPassword;
+  }
+
+  @override
+  Future<List<AccountSummary>> listAccounts() async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    return List<AccountSummary>.unmodifiable(accounts);
+  }
+
+  @override
+  Future<List<LiveOtp>> computeLiveOtps({required int nowUnixS}) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    return accounts.map((acc) {
+      final preset = liveOtpsById[acc.id];
+      if (preset != null) return preset;
+      final raw = acc.digits == 8 ? '48291034' : '482910';
+      return LiveOtp(
+        accountId: acc.id,
+        formattedCode: formatGroupedOtpCode(raw),
+        rawCode: raw,
+        periodSeconds: acc.period,
+        remainingSeconds: 20,
+        progress: 20 / acc.period,
+        isExpiringSoon: false,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<LiveOtp> incrementHotpCounter({
+    required String vaultPath,
+    required String accountId,
+    required int nowUnixS,
+  }) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    final idx = accounts.indexWhere((a) => a.id == accountId);
+    if (idx < 0) throw const AccountNotFoundFailure();
+    final acc = accounts[idx];
+    final updated = AccountSummary(
+      id: acc.id,
+      issuer: acc.issuer,
+      accountName: acc.accountName,
+      otpType: acc.otpType,
+      algorithm: acc.algorithm,
+      digits: acc.digits,
+      period: acc.period,
+      counter: acc.counter + 1,
+      tags: acc.tags,
+      pinned: acc.pinned,
+      updatedAt: nowUnixS,
+    );
+    accounts[idx] = updated;
+    final nextOtp = LiveOtp(
+      accountId: acc.id,
+      formattedCode: '287 082',
+      rawCode: '287082',
+      periodSeconds: 0,
+      remainingSeconds: 0,
+      progress: 1,
+      isExpiringSoon: false,
+    );
+    liveOtpsById[acc.id] = nextOtp;
+    return nextOtp;
+  }
+
+  @override
+  bool validateBase32Secret({required String rawSecret}) {
+    final normalized = rawSecret
+        .replaceAll(RegExp(r'[\s-]'), '')
+        .toUpperCase()
+        .replaceAll('=', '');
+    if (normalized.length < 8) return false;
+    return RegExp(r'^[A-Z2-7]+$').hasMatch(normalized);
+  }
+
+  @override
+  Future<ParsedOtpUriPreview> previewOtpauthUri({required String uri}) async {
+    if (!uri.startsWith('otpauth://')) {
+      throw const InvalidOtpUriFailure();
+    }
+    return const ParsedOtpUriPreview(
+      issuer: 'GitHub',
+      accountName: 'bitdevcode',
+      otpType: VaultOtpType.totp,
+      algorithm: VaultHashAlgorithm.sha1,
+      digits: 6,
+      period: 30,
+      counter: 0,
+    );
+  }
+
+  @override
+  Future<AccountSummary> addAccountFromUri({
+    required String vaultPath,
+    required String uri,
+    required int nowUnixS,
+  }) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    final preview = await previewOtpauthUri(uri: uri);
+    final summary = AccountSummary(
+      id: 'acc-${accounts.length + 1}',
+      issuer: preview.issuer,
+      accountName: preview.accountName,
+      otpType: preview.otpType,
+      algorithm: preview.algorithm,
+      digits: preview.digits,
+      period: preview.period,
+      counter: preview.counter,
+      tags: const [],
+      pinned: false,
+      updatedAt: nowUnixS,
+    );
+    accounts.add(summary);
+    return summary;
+  }
+
+  @override
+  Future<AccountSummary> addAccountManual({
+    required String vaultPath,
+    required ManualAccountRequest input,
+    required int nowUnixS,
+  }) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    if (!validateBase32Secret(rawSecret: input.secretBase32)) {
+      throw const InvalidBase32SecretFailure();
+    }
+    final summary = AccountSummary(
+      id: 'acc-${accounts.length + 1}',
+      issuer: input.issuer,
+      accountName: input.accountName,
+      otpType: input.otpType,
+      algorithm: input.algorithm,
+      digits: input.digits,
+      period: input.period,
+      counter: input.counter,
+      tags: input.tags,
+      pinned: false,
+      updatedAt: nowUnixS,
+    );
+    accounts.add(summary);
+    return summary;
+  }
+
+  @override
+  Future<AccountSummary> updateAccountMetadata({
+    required String vaultPath,
+    required AccountMetadataUpdate input,
+    required int nowUnixS,
+  }) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    final idx = accounts.indexWhere((a) => a.id == input.id);
+    if (idx < 0) throw const AccountNotFoundFailure();
+    final prev = accounts[idx];
+    final updated = AccountSummary(
+      id: prev.id,
+      issuer: input.issuer,
+      accountName: input.accountName,
+      otpType: prev.otpType,
+      algorithm: prev.algorithm,
+      digits: prev.digits,
+      period: prev.period,
+      counter: prev.counter,
+      tags: input.tags,
+      pinned: input.pinned,
+      updatedAt: nowUnixS,
+    );
+    accounts[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> softDeleteAccount({
+    required String vaultPath,
+    required String accountId,
+    required int nowUnixS,
+  }) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    accounts.removeWhere((a) => a.id == accountId);
+  }
+
+  @override
+  Future<Uint8List> exportEncryptedBackupBytes({
+    required String backoffPath,
+    required String confirmMasterPassword,
+    required int nowUnixS,
+  }) async {
+    if (!isUnlocked) throw const VaultLockedFailure();
+    if (confirmMasterPassword != masterPassword) {
+      failedAttempts += 1;
+      throw AuthenticationFailedFailure(
+        failedAttempts: failedAttempts,
+        lockoutRemainingSeconds: 0,
+      );
+    }
+    return Uint8List.fromList('SHYK_BACKUP'.codeUnits);
+  }
+
+  @override
+  Future<RestorePreview> inspectBackupForRestore({
+    required String vaultPath,
+    required Uint8List backupBytes,
+    required String backupPassword,
+  }) async {
+    if (backupPassword != masterPassword) {
+      throw const AuthenticationFailedFailure(
+        failedAttempts: 1,
+        lockoutRemainingSeconds: 0,
+      );
+    }
+    return nextRestorePreview;
+  }
+
+  @override
+  Future<VaultStatus> executeBackupRestore({
+    required String vaultPath,
+    required String backoffPath,
+    required Uint8List backupBytes,
+    required String backupPassword,
+    required VaultRestoreMode mode,
+    required bool confirmReplace,
+    required List<ConflictResolutionEntry> conflictResolutions,
+    required int nowUnixS,
+  }) async {
+    if (exists && !isUnlocked) {
+      throw const VaultLockedFailure();
+    }
+    if (mode == VaultRestoreMode.replace && !confirmReplace) {
+      throw const ReplaceConfirmationRequiredFailure();
+    }
+    exists = true;
+    isUnlocked = true;
+    if (mode == VaultRestoreMode.replace) {
+      biometricSlotPresent = false;
+      accounts
+        ..clear()
+        ..add(
+          AccountSummary(
+            id: 'restored-1',
+            issuer: 'Proton',
+            accountName: 'restored@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: const ['Mail'],
+            pinned: false,
+            updatedAt: nowUnixS,
+          ),
+        );
+    } else {
+      accounts.add(
+        AccountSummary(
+          id: 'merged-${accounts.length + 1}',
+          issuer: 'Fastmail',
+          accountName: 'merged@example.org',
+          otpType: VaultOtpType.totp,
+          algorithm: VaultHashAlgorithm.sha1,
+          digits: 6,
+          period: 30,
+          counter: 0,
+          tags: const [],
+          pinned: false,
+          updatedAt: nowUnixS,
+        ),
+      );
+    }
+    return _status();
+  }
+
+  @override
+  Future<void> disableBiometricSlot({
+    required String vaultPath,
+    required int nowUnixS,
+  }) async {
+    disableBiometricSlotCallCount += 1;
+    callLog.add('disableBiometricSlot');
+    biometricSlotPresent = false;
+  }
+}
+
+/// Deterministic in-memory `AndroidSecurityChannel` for unit & widget tests.
+final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
+  FakeAndroidSecurityChannel({
+    this.capability = DeviceBiometricCapability.available,
+    this.nextBiometricUnlockOutcome = const BiometricOutcome(
+      status: BiometricOutcomeStatus.success,
+    ),
+    this.nextBiometricEnableOutcome = const BiometricOutcome(
+      status: BiometricOutcomeStatus.success,
+      securityLevel: 'strongbox',
+    ),
+    this.activeAlias = 'sahayak_bio_v1_active',
+  });
+
+  DeviceBiometricCapability capability;
+  BiometricOutcome nextBiometricUnlockOutcome;
+  BiometricOutcome nextBiometricEnableOutcome;
+  String? activeAlias;
+  Uint8List? nextSafImportBytes;
+  Uint8List? nextQrImageBytes;
+
+  String? lastCopiedCode;
+  String? lastExportedFileName;
+  int clearClipboardCallCount = 0;
+  final List<String> callLog = <String>[];
+  final List<String> cleanedAliases = <String>[];
+
+  @override
+  Future<void> setFlagSecure({required bool enabled}) async {
+    callLog.add('setFlagSecure:$enabled');
+  }
+
+  @override
+  Future<void> copySensitiveOtp({
+    required String code,
+    required String label,
+    int clearAfterMs = 30000,
+  }) async {
+    lastCopiedCode = code;
+    callLog.add('copySensitiveOtp:$code');
+  }
+
+  @override
+  Future<void> clearSensitiveClipboard() async {
+    clearClipboardCallCount += 1;
+    callLog.add('clearSensitiveClipboard');
+  }
+
+  @override
+  Future<DeviceBiometricCapability> getBiometricCapability() async =>
+      capability;
+
+  @override
+  Future<BiometricOutcome> enableBiometricUnlock({
+    required String vaultPath,
+    required int nowUnixS,
+    required String promptTitle,
+    required String promptSubtitle,
+    required String negativeButtonText,
+  }) async {
+    callLog.add('enableBiometricUnlock');
+    return nextBiometricEnableOutcome;
+  }
+
+  @override
+  Future<BiometricOutcome> unlockWithBiometrics({
+    required String vaultPath,
+    required String backoffPath,
+    required String promptTitle,
+    required String promptSubtitle,
+    required String negativeButtonText,
+  }) async {
+    callLog.add('unlockWithBiometrics');
+    return nextBiometricUnlockOutcome;
+  }
+
+  @override
+  Future<bool> deleteBiometricKey({required String vaultPath}) async {
+    callLog.add('deleteBiometricKey');
+    activeAlias = null;
+    return true;
+  }
+
+  @override
+  Future<String?> readActiveBiometricAlias({required String vaultPath}) async =>
+      activeAlias;
+
+  @override
+  Future<void> cleanupStaleBiometricAlias({required String keyAlias}) async {
+    cleanedAliases.add(keyAlias);
+    callLog.add('cleanupStaleBiometricAlias:$keyAlias');
+  }
+
+  @override
+  Future<bool> exportBackupViaSaf({
+    required Uint8List bytes,
+    String? suggestedFileName,
+  }) async {
+    lastExportedFileName = suggestedFileName;
+    callLog.add('exportBackupViaSaf');
+    return true;
+  }
+
+  @override
+  Future<Uint8List?> importBackupViaSaf() async => nextSafImportBytes;
+
+  @override
+  Future<Uint8List?> pickQrImageViaPhotoPicker() async => nextQrImageBytes;
+}
+
+final class FakeQrImageDecoder implements QrImageDecoder {
+  FakeQrImageDecoder({this.decodedText});
+
+  String? decodedText;
+
+  @override
+  Future<String?> decodeQrFromImageBytes(Uint8List imageBytes) async =>
+      decodedText;
+}

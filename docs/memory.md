@@ -79,7 +79,16 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
   3. **SAF Export Filename**: Default to timestamped `sahayak-backup-YYYYMMDD-HHMM.sahayak` to prevent accidental overwrites while permitting explicit SAF overwrite selection.
 
 ### ADR-009: Slice 2 JNI Runtime Caching & Biometric Disable Coordination
-- **Status**: Implemented (Slice 2)
+- **Status**: Verified Green (Verification Gate 2 Passed on GitHub Actions)
 - **Decision**:
   - **JNI `JavaVM` & `BackoffMacManager` Caching**: At Android startup (`MainActivity.onCreate`), Kotlin calls `RustBioJni.nativeInitAndroidRuntime(backoffMacManager)`, which caches `JavaVM` and a JNI `GlobalRef` to `BackoffMacManager` inside `sahayak-bridge`. Rust FRB worker threads attach via `vm.attach_current_thread()` to execute Android Keystore `HmacSHA256` and monotonic clock checks cleanly.
   - **Biometric Slot Removal Coordination (`deleteBiometricKey`)**: When disabling biometrics in Settings or cleaning up stale keys on vault replace, Kotlin deletes the Android Keystore alias via `KeystoreBiometricManager.deleteBiometricKey(vaultPath)` first, and Dart then invokes FRB `disable_biometric_slot(vaultPath)` to remove the header slot and re-seal the vault payload under a fresh 24-byte `payload_nonce`.
+  - **Verification Gate 2**: Passed 100% on GitHub Actions across `cargo clippy --workspace`, `aarch64-linux-android` JNI cross-check, `cargo test --workspace`, `cargo audit`, and `cargo fmt --all -- --check`.
+
+### ADR-010: Slice 3 Zero-`build_runner` Flutter Architecture & Structured FRB Error DTO
+- **Status**: Locked & Implemented (Slice 3)
+- **Decision**:
+  - **Zero `build_runner` / `freezed` Drift**: Use explicit Riverpod 3 `Notifier` / `AsyncNotifier` + `NotifierProvider` / `AsyncNotifierProvider` (`flutter_riverpod ^3.5.0`) with `retry: (retryCount, error) => null` at both the root `ProviderScope` and auth providers, and guard all post-`await` `ref` interactions with `if (!ref.mounted) return;`.
+  - **Structured FFI Error Mapping (`BridgeErrorDto`)**: `sahayak-bridge` translates `sahayak_core::VaultError` into a plain `BridgeErrorDto` struct + fieldless `BridgeErrorKind` enum so `flutter_rust_bridge_codegen` generates 100% pure Dart classes with zero `freezed` or `build_runner` dependencies, mapped exhaustively into Dart's sealed `AppFailure` hierarchy.
+  - **CameraX Manifest Hardening**: Explicitly strip `RECORD_AUDIO` and `WRITE_EXTERNAL_STORAGE` (in addition to `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_EXTERNAL_STORAGE`, and `READ_MEDIA_IMAGES`) via `tools:node="remove"` in `android/app/src/main/AndroidManifest.xml` so `flutter_zxing` CameraX transitive permissions never leak into the merged APK manifest.
+

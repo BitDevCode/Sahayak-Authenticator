@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex};
 use hmac::{Hmac, Mac};
 use sahayak_bridge::VaultError;
 use sahayak_bridge::api::types::{
-    AddAccountInputDto, ConflictResolutionChoiceDto, ConflictResolutionEntryDto, HashAlgorithmDto,
-    OtpTypeDto, RestoreModeDto, UpdateAccountMetadataInputDto,
+    AddAccountInputDto, BridgeErrorDto, BridgeErrorKind, ConflictResolutionChoiceDto,
+    ConflictResolutionEntryDto, HashAlgorithmDto, OtpTypeDto, RestoreModeDto,
+    UpdateAccountMetadataInputDto,
 };
 use sahayak_bridge::api::vault_api::{
     add_account_from_uri, add_account_manual, change_master_password, compute_live_otps,
@@ -192,7 +193,7 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
     // Export encrypted backup (requires master password confirmation).
     assert!(matches!(
         export_encrypted_backup_bytes(backoff_str.clone(), "wrong-pw".to_owned(), 1_765_000_040),
-        Err(VaultError::AuthenticationFailed { .. })
+        Err(BridgeErrorDto { kind: BridgeErrorKind::AuthenticationFailed, .. })
     ));
     let backup = export_encrypted_backup_bytes(
         backoff_str.clone(),
@@ -209,10 +210,13 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
         1_765_000_050,
     )?;
     lock_vault()?;
-    assert_eq!(list_accounts(), Err(VaultError::VaultLocked));
+    assert!(matches!(
+        list_accounts(),
+        Err(BridgeErrorDto { kind: BridgeErrorKind::VaultLocked, .. })
+    ));
 
     // Locked vault rejects Replace and Merge restore.
-    assert_eq!(
+    assert!(matches!(
         execute_backup_restore(
             vault_str.clone(),
             backoff_str.clone(),
@@ -223,8 +227,8 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
             Vec::new(),
             1_765_000_055,
         ),
-        Err(VaultError::VaultLocked)
-    );
+        Err(BridgeErrorDto { kind: BridgeErrorKind::VaultLocked, .. })
+    ));
 
     assert!(matches!(
         unlock_vault_with_password(
@@ -232,7 +236,7 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
             backoff_str.clone(),
             "bridge-master-pass-1".to_owned(),
         ),
-        Err(VaultError::AuthenticationFailed { .. })
+        Err(BridgeErrorDto { kind: BridgeErrorKind::AuthenticationFailed, .. })
     ));
     let unlocked = unlock_vault_with_password(
         vault_str.clone(),

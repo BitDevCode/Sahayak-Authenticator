@@ -1,0 +1,107 @@
+name: Flutter & Android Kotlin CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-verify:
+    name: FRB Codegen, Format, Analyze & Flutter Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Rust stable toolchain (required for flutter_rust_bridge_codegen)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Flutter stable (>= 3.41)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Verify Flutter and Dart versions
+        run: flutter --version && dart --version
+
+      - name: Install flutter_rust_bridge_codegen (pinned 2.13.0)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: flutter_rust_bridge_codegen@2.13.0
+
+      - name: Fetch Flutter dependencies
+        run: flutter pub get
+
+      - name: Generate Flutter-Rust Bridge Dart bindings
+        run: flutter_rust_bridge_codegen generate
+
+      - name: Generate ARB localizations
+        run: flutter gen-l10n
+
+      - name: Format check (hand-written Dart sources & tests)
+        run: |
+          dart format --output=none --set-exit-if-changed \
+            lib/main.dart \
+            lib/app \
+            lib/core/errors \
+            lib/core/ffi/vault_models.dart \
+            lib/core/ffi/vault_bridge_client.dart \
+            lib/core/lifecycle \
+            lib/core/platform \
+            lib/core/providers \
+            lib/features \
+            test
+
+      - name: Static analysis (zero infos/warnings)
+        run: flutter analyze --fatal-infos
+
+      - name: Run Flutter unit & widget tests
+        run: flutter test --reporter expanded
+
+  android-kotlin-tests:
+    name: Android Kotlin Security Bridge JVM Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter stable (for Flutter Gradle plugin loader)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Fetch Flutter dependencies and generate android/local.properties
+        run: |
+          flutter pub get
+          FLUTTER_ROOT="$(dirname "$(dirname "$(which flutter)")")"
+          printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Run Android Kotlin JVM unit tests
+        working-directory: android
+        run: |
+          if [ ! -x ./gradlew ]; then
+            gradle wrapper --gradle-version 8.11.1
+          fi
+          ./gradlew testDebugUnitTest

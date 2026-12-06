@@ -12,7 +12,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::api::types::{
-    AccountSummaryDto, AddAccountInputDto, ConflictResolutionEntryDto, LiveOtpDto,
+    AccountSummaryDto, AddAccountInputDto, BridgeErrorDto, ConflictResolutionEntryDto, LiveOtpDto,
     ParsedOtpUriPreviewDto, RestoreModeDto, RestorePreviewDto, UpdateAccountMetadataInputDto,
     VaultStatusDto,
 };
@@ -23,7 +23,7 @@ use crate::runtime::{get_backoff_integrity_provider, with_vault_service};
 pub fn get_vault_status(
     vault_path: String,
     backoff_path: String,
-) -> Result<VaultStatusDto, VaultError> {
+) -> Result<VaultStatusDto, BridgeErrorDto> {
     let integrity = get_backoff_integrity_provider()?;
     let status = with_vault_service(|svc| {
         svc.get_vault_status(
@@ -42,7 +42,7 @@ pub fn create_vault(
     backoff_path: String,
     master_password: String,
     now_unix_s: i64,
-) -> Result<VaultStatusDto, VaultError> {
+) -> Result<VaultStatusDto, BridgeErrorDto> {
     let password = Zeroizing::new(master_password);
     let integrity = get_backoff_integrity_provider()?;
     let status = with_vault_service(|svc| {
@@ -63,7 +63,7 @@ pub fn unlock_vault_with_password(
     vault_path: String,
     backoff_path: String,
     master_password: String,
-) -> Result<VaultStatusDto, VaultError> {
+) -> Result<VaultStatusDto, BridgeErrorDto> {
     let password = Zeroizing::new(master_password);
     let integrity = get_backoff_integrity_provider()?;
     let status = with_vault_service(|svc| {
@@ -79,11 +79,12 @@ pub fn unlock_vault_with_password(
 
 /// Immediately locks the vault and deterministically zeroizes all in-memory key material.
 #[frb]
-pub fn lock_vault() -> Result<(), VaultError> {
+pub fn lock_vault() -> Result<(), BridgeErrorDto> {
     with_vault_service(|svc| {
         svc.lock_vault();
         Ok(())
-    })
+    })?;
+    Ok(())
 }
 
 /// Rotates the master password after confirming `current_password`, re-sealing the vault
@@ -95,7 +96,7 @@ pub fn change_master_password(
     current_password: String,
     new_password: String,
     now_unix_s: i64,
-) -> Result<(), VaultError> {
+) -> Result<(), BridgeErrorDto> {
     let current = Zeroizing::new(current_password);
     let next = Zeroizing::new(new_password);
     let integrity = get_backoff_integrity_provider()?;
@@ -108,19 +109,20 @@ pub fn change_master_password(
             now_unix_s,
             integrity.as_ref(),
         )
-    })
+    })?;
+    Ok(())
 }
 
 /// Lists all active accounts as secret-free summaries.
 #[frb]
-pub fn list_accounts() -> Result<Vec<AccountSummaryDto>, VaultError> {
+pub fn list_accounts() -> Result<Vec<AccountSummaryDto>, BridgeErrorDto> {
     let summaries = with_vault_service(|svc| svc.list_accounts())?;
     Ok(summaries.into_iter().map(Into::into).collect())
 }
 
 /// Computes live OTP codes for every active account at `now_unix_s` (OS wall clock).
 #[frb]
-pub fn compute_live_otps(now_unix_s: i64) -> Result<Vec<LiveOtpDto>, VaultError> {
+pub fn compute_live_otps(now_unix_s: i64) -> Result<Vec<LiveOtpDto>, BridgeErrorDto> {
     let otps = with_vault_service(|svc| svc.compute_live_otps(now_unix_s))?;
     Ok(otps.into_iter().map(Into::into).collect())
 }
@@ -131,7 +133,7 @@ pub fn increment_hotp_counter(
     vault_path: String,
     account_id: String,
     now_unix_s: i64,
-) -> Result<LiveOtpDto, VaultError> {
+) -> Result<LiveOtpDto, BridgeErrorDto> {
     let uuid = parse_account_uuid(&account_id)?;
     let otp = with_vault_service(|svc| {
         svc.increment_hotp_counter(Path::new(&vault_path), uuid, now_unix_s)
@@ -148,7 +150,7 @@ pub fn validate_base32_secret(raw_secret: String) -> bool {
 
 /// Validates an `otpauth://` URI and returns a secret-free preview for confirmation.
 #[frb]
-pub fn preview_otpauth_uri(uri: String) -> Result<ParsedOtpUriPreviewDto, VaultError> {
+pub fn preview_otpauth_uri(uri: String) -> Result<ParsedOtpUriPreviewDto, BridgeErrorDto> {
     let raw_uri = Zeroizing::new(uri);
     let parsed = parse_otpauth_uri(&raw_uri)?;
     Ok(parsed.preview().into())
@@ -160,7 +162,7 @@ pub fn add_account_from_uri(
     vault_path: String,
     uri: String,
     now_unix_s: i64,
-) -> Result<AccountSummaryDto, VaultError> {
+) -> Result<AccountSummaryDto, BridgeErrorDto> {
     let raw_uri = Zeroizing::new(uri);
     let summary = with_vault_service(|svc| {
         svc.add_account_from_uri(Path::new(&vault_path), &raw_uri, now_unix_s)
@@ -174,7 +176,7 @@ pub fn add_account_manual(
     vault_path: String,
     input: AddAccountInputDto,
     now_unix_s: i64,
-) -> Result<AccountSummaryDto, VaultError> {
+) -> Result<AccountSummaryDto, BridgeErrorDto> {
     let core_input = ManualAccountInput::from(input);
     let summary = with_vault_service(|svc| {
         svc.add_account_manual(Path::new(&vault_path), &core_input, now_unix_s)
@@ -188,7 +190,7 @@ pub fn update_account_metadata(
     vault_path: String,
     input: UpdateAccountMetadataInputDto,
     now_unix_s: i64,
-) -> Result<AccountSummaryDto, VaultError> {
+) -> Result<AccountSummaryDto, BridgeErrorDto> {
     let core_input = UpdateAccountMetadataInput::try_from(input)?;
     let summary = with_vault_service(|svc| {
         svc.update_account_metadata(Path::new(&vault_path), &core_input, now_unix_s)
@@ -202,9 +204,10 @@ pub fn soft_delete_account(
     vault_path: String,
     account_id: String,
     now_unix_s: i64,
-) -> Result<(), VaultError> {
+) -> Result<(), BridgeErrorDto> {
     let uuid = parse_account_uuid(&account_id)?;
-    with_vault_service(|svc| svc.soft_delete_account(Path::new(&vault_path), uuid, now_unix_s))
+    with_vault_service(|svc| svc.soft_delete_account(Path::new(&vault_path), uuid, now_unix_s))?;
+    Ok(())
 }
 
 /// Confirms `confirm_master_password`, strips device-local biometric slots, and returns
@@ -214,17 +217,18 @@ pub fn export_encrypted_backup_bytes(
     backoff_path: String,
     confirm_master_password: String,
     now_unix_s: i64,
-) -> Result<Vec<u8>, VaultError> {
+) -> Result<Vec<u8>, BridgeErrorDto> {
     let password = Zeroizing::new(confirm_master_password);
     let integrity = get_backoff_integrity_provider()?;
-    with_vault_service(|svc| {
+    let bytes = with_vault_service(|svc| {
         svc.export_encrypted_backup_bytes(
             Path::new(&backoff_path),
             &password,
             now_unix_s,
             integrity.as_ref(),
         )
-    })
+    })?;
+    Ok(bytes)
 }
 
 /// Inspects an encrypted `.sahayak` backup and previews conflicts without modifying the local vault.
@@ -233,7 +237,7 @@ pub fn inspect_backup_for_restore(
     vault_path: String,
     backup_bytes: Vec<u8>,
     backup_password: String,
-) -> Result<RestorePreviewDto, VaultError> {
+) -> Result<RestorePreviewDto, BridgeErrorDto> {
     let password = Zeroizing::new(backup_password);
     let preview = with_vault_service(|svc| {
         svc.inspect_backup_for_restore(Path::new(&vault_path), &backup_bytes, &password)
@@ -253,7 +257,7 @@ pub fn execute_backup_restore(
     confirm_replace: bool,
     conflict_resolutions: Vec<ConflictResolutionEntryDto>,
     now_unix_s: i64,
-) -> Result<VaultStatusDto, VaultError> {
+) -> Result<VaultStatusDto, BridgeErrorDto> {
     let password = Zeroizing::new(backup_password);
     let integrity = get_backoff_integrity_provider()?;
 
@@ -283,8 +287,9 @@ pub fn execute_backup_restore(
 /// Removes the biometric slot from the vault header and performs a full payload re-seal
 /// with a fresh 24-byte `payload_nonce` (called by Dart after Kotlin removes the Keystore alias).
 #[frb]
-pub fn disable_biometric_slot(vault_path: String, now_unix_s: i64) -> Result<(), VaultError> {
-    with_vault_service(|svc| svc.disable_biometric_slot(Path::new(&vault_path), now_unix_s))
+pub fn disable_biometric_slot(vault_path: String, now_unix_s: i64) -> Result<(), BridgeErrorDto> {
+    with_vault_service(|svc| svc.disable_biometric_slot(Path::new(&vault_path), now_unix_s))?;
+    Ok(())
 }
 
 fn parse_account_uuid(raw: &str) -> Result<Uuid, VaultError> {

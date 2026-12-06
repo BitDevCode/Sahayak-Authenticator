@@ -23,7 +23,7 @@
 
 ---
 
-## Slice 2 — `flutter_rust_bridge` FFI & Android Kotlin Security Bridge — IN PROGRESS
+## Slice 2 — `flutter_rust_bridge` FFI & Android Kotlin Security Bridge — COMPLETE
 
 - [x] Expand workspace to `members = ["core", "bridge"]` in `rust/Cargo.toml` while preserving `#![forbid(unsafe_code)]` on `sahayak-core`.
 - [x] Create `rust/bridge/` (`sahayak-bridge`, `cdylib`/`staticlib`/`rlib`) with `flutter_rust_bridge ^2.13.0` and Android-only `jni ^0.21.1`.
@@ -35,17 +35,22 @@
   - Hardened `android/app/src/main/AndroidManifest.xml`, `backup_rules.xml`, `data_extraction_rules.xml`, and `android/app/build.gradle.kts` (`cargo-ndk` ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`)
 - [x] Write Kotlin JVM unit tests for StrongBox-to-TEE fallback, `KeyPermanentlyInvalidatedException` recovery, and 30-second clipboard hash-guard logic.
 - [x] Update `.github/workflows/rust-ci.yml` to run `--workspace` checks plus `aarch64-linux-android` Clippy cross-check on `sahayak-bridge`.
-- [ ] **Verification Gate 2**: Confirm GitHub Actions `rust-ci.yml` passes across workspace + Android `aarch64-linux-android` target.
+- [x] **Verification Gate 2 (100% Green on GitHub Actions)**:
+  - `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings)
+  - `cargo clippy --package sahayak-bridge --target aarch64-linux-android --lib -- -D warnings` (0 warnings)
+  - `cargo test --workspace --all-targets -- --nocapture` (all tests passed)
+  - `cargo audit` (0 vulnerabilities)
+  - `cargo fmt --all -- --check` (0 diffs)
 
 ---
 
-## Slice 3 — 5-Screen Material 3 Flutter UI, Riverpod, `flutter_zxing`, SAF & l10n — PENDING
+## Slice 3 — 5-Screen Material 3 Flutter UI, Riverpod, `flutter_zxing`, SAF & l10n — IN PROGRESS
 
-- [ ] Configure `pubspec.yaml` (`flutter_riverpod ^3.5.0`, `go_router ^18.1.5`, `flutter_rust_bridge ^2.13.0`, `flutter_zxing ^4.0.0`, `dynamic_color`, `intl`) and ARB `app_en.arb` (zero raw UI strings).
-- [ ] Implement Material 3 theme system (Light, Dark, AMOLED True-Black, Material You Dynamic Color, 60-30-10 tokens, 4px grid, tabular monospace OTP style) and adaptive phone-to-tablet/desktop shell.
-- [ ] Build all 5 MVP screens with Riverpod `AsyncNotifier`/`Notifier` (`retry: (_, __) => null` on auth/unlock providers) and lifecycle auto-lock observer.
-- [ ] Write Riverpod unit tests and Flutter widget tests (Setup, Unlock/Lockout, Copy, Add Account, 200% font scale).
-- [ ] **Verification Gate 3**: `flutter analyze` (0 warnings) and `flutter test` green.
+- [x] Configure `pubspec.yaml` (`flutter_riverpod ^3.5.0`, `go_router ^18.1.5`, `flutter_rust_bridge ^2.13.0`, `flutter_zxing ^4.0.0`, `dynamic_color`, `intl`), `l10n.yaml`, `analysis_options.yaml`, `flutter_rust_bridge.yaml`, and ARB `app_en.arb` (zero raw UI strings).
+- [x] Implement Material 3 theme system (Light, Dark, AMOLED True-Black, Material You Dynamic Color, 60-30-10 tokens, 4px grid, tabular monospace OTP style) and adaptive phone-to-tablet/desktop shell.
+- [x] Build all 5 MVP screens with Riverpod 3 `AsyncNotifier`/`Notifier` (`retry: (_, _) => null` on root `ProviderScope` & auth providers) and lifecycle auto-lock observer.
+- [x] Write Riverpod unit tests and Flutter widget tests (Setup, Unlock/Lockout, Copy, Add Account, 200% font scale) plus `.github/workflows/flutter-ci.yml`.
+- [ ] **Verification Gate 3**: `flutter analyze --fatal-infos`, `flutter test`, and Android Kotlin JVM unit tests green on GitHub Actions.
 
 ---
 

@@ -1,0 +1,315 @@
+{
+  "@@locale": "en",
+  "appTitle": "Sahayak",
+  "@appTitle": {
+    "description": "Application display name"
+  },
+  "navVault": "Vault",
+  "navSettings": "Settings",
+  "actionAddAccount": "Add account",
+  "actionLockVault": "Lock vault",
+  "actionCancel": "Cancel",
+  "actionConfirm": "Confirm",
+  "actionSave": "Save",
+  "actionContinue": "Continue",
+  "actionClose": "Close",
+  "actionRetry": "Retry",
+  "actionDelete": "Delete",
+  "actionEdit": "Edit",
+  "actionPin": "Pin to top",
+  "actionUnpin": "Unpin",
+  "actionCopyCode": "Copy code",
+  "actionNextHotpCode": "Generate next code",
+  "actionRevealCode": "Reveal code",
+  "actionHideCode": "Hide code",
+  "actionUsePassword": "Use master password",
+
+  "setupTitle": "Create your offline vault",
+  "setupSubtitle": "Your 2FA codes stay encrypted on this device with XChaCha20-Poly1305 and Argon2id. No internet permission, no cloud accounts.",
+  "setupMasterPasswordLabel": "Master password",
+  "setupConfirmPasswordLabel": "Confirm master password",
+  "setupPasswordHelper": "Use at least 12 characters. A passphrase of 4+ words is strongly recommended.",
+  "setupCreateVaultButton": "Create encrypted vault",
+  "setupRestoreBackupButton": "Restore from .sahayak backup",
+  "setupPasswordMismatch": "Passwords do not match.",
+  "setupPasswordTooShort": "Master password must be at least {minLength} characters.",
+  "@setupPasswordTooShort": {
+    "placeholders": {
+      "minLength": {
+        "type": "int"
+      }
+    }
+  },
+  "setupStrengthWeak": "Weak",
+  "setupStrengthFair": "Fair",
+  "setupStrengthGood": "Good",
+  "setupStrengthStrong": "Strong",
+  "setupStrengthLabel": "Password strength: {strength}",
+  "@setupStrengthLabel": {
+    "placeholders": {
+      "strength": {
+        "type": "String"
+      }
+    }
+  },
+  "setupShowPasswordTooltip": "Toggle password visibility",
+
+  "lockTitle": "Vault locked",
+  "lockSubtitle": "Enter your master password or use biometrics to decrypt your codes.",
+  "lockPasswordLabel": "Master password",
+  "lockUnlockButton": "Unlock vault",
+  "lockBiometricButton": "Unlock with biometrics",
+  "lockBiometricPromptTitle": "Unlock Sahayak",
+  "lockBiometricPromptSubtitle": "Verify your identity to unlock your 2FA vault",
+  "lockKeyInvalidatedBanner": "Device biometrics changed. Unlock once with your master password, then re-enable biometric unlock in Settings.",
+  "lockoutBannerTitle": "Unlock temporarily paused",
+  "lockoutBannerMessage": "Too many failed attempts. Try again in {formattedTime}.",
+  "@lockoutBannerMessage": {
+    "placeholders": {
+      "formattedTime": {
+        "type": "String"
+      }
+    }
+  },
+  "lockFailedAttemptsHint": "Incorrect master password ({count} failed attempts).",
+  "@lockFailedAttemptsHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "homeSearchHint": "Search issuer, account, or tag",
+  "homeClearSearchTooltip": "Clear search",
+  "homeAllTagsChip": "All",
+  "homeEmptyTitle": "No accounts yet",
+  "homeEmptySubtitle": "Tap Add account to scan a QR code, import a QR image, or enter a Base32 key.",
+  "homeNoSearchResultsTitle": "No matching accounts",
+  "homeNoSearchResultsSubtitle": "Try a different search term or clear your active tag filter.",
+  "homeCodeCopiedSnackbar": "Code copied. Clipboard auto-clears in 30 seconds.",
+  "homePrivacyModeEnableTooltip": "Hide verification codes",
+  "homePrivacyModeDisableTooltip": "Show verification codes",
+  "homePrivacyMaskedCode": "••• •••",
+  "homeHotpLabel": "HOTP · Counter {counter}",
+  "@homeHotpLabel": {
+    "placeholders": {
+      "counter": {
+        "type": "int"
+      }
+    }
+  },
+  "homeCountdownSemantic": "{seconds} seconds remaining",
+  "@homeCountdownSemantic": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "homeAccountCardSemantic": "{issuer}, {accountName}. Tap to copy verification code, long press for options.",
+  "@homeAccountCardSemantic": {
+    "placeholders": {
+      "issuer": {
+        "type": "String"
+      },
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDeleteConfirmTitle": "Delete {issuer}?",
+  "@homeDeleteConfirmTitle": {
+    "placeholders": {
+      "issuer": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDeleteConfirmMessage": "This removes {accountName} from your vault. Make sure you have disabled 2FA on the service or saved an encrypted backup first.",
+  "@homeDeleteConfirmMessage": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAccountDeletedSnackbar": "Account removed from vault.",
+  "homeHotpAdvancedSnackbar": "Generated next HOTP code.",
+
+  "editorTitleAdd": "Add account",
+  "editorTitleEdit": "Edit account",
+  "editorTabScanQr": "Scan QR",
+  "editorTabImportImage": "QR image",
+  "editorTabManual": "Manual",
+  "editorCameraHint": "Point your camera at a 2FA QR code (otpauth://). Camera access is only used offline.",
+  "editorImportImageButton": "Choose QR image from Photos",
+  "editorImportImageHint": "Uses Android System Photo Picker. Zero storage permissions required.",
+  "editorImportImageNoQrFound": "No valid 2FA QR code was found in the selected image.",
+  "editorIssuerLabel": "Issuer",
+  "editorIssuerHint": "e.g. GitHub, Proton, Fastmail",
+  "editorAccountNameLabel": "Account name",
+  "editorAccountNameHint": "e.g. you@example.org",
+  "editorSecretLabel": "Secret key (Base32)",
+  "editorSecretHint": "JBSW Y3DP EHPK 3PXP",
+  "editorSecretValidHelper": "Valid Base32 secret",
+  "editorSecretInvalidHelper": "Enter a valid RFC 4648 Base32 secret (A–Z, 2–7)",
+  "editorTagsLabel": "Tags (comma-separated)",
+  "editorTagsHint": "Work, Finance, Recovery",
+  "editorAdvancedToggle": "Advanced OTP parameters",
+  "editorOtpTypeLabel": "Type",
+  "editorOtpTypeTotp": "Time-based (TOTP)",
+  "editorOtpTypeHotp": "Counter-based (HOTP)",
+  "editorAlgorithmLabel": "Hash algorithm",
+  "editorDigitsLabel": "Digits",
+  "editorPeriodLabel": "Period (seconds)",
+  "editorCounterLabel": "Initial counter",
+  "editorSaveAccountButton": "Save account",
+  "editorUpdateAccountButton": "Update details",
+  "editorRequiredFieldError": "This field is required.",
+  "editorInvalidNumberError": "Enter a valid positive number.",
+  "editorAccountAddedSnackbar": "Account added to vault.",
+  "editorAccountUpdatedSnackbar": "Account details updated.",
+  "editorScannedPreviewTitle": "Confirm scanned account",
+  "editorScannedPreviewSubtitle": "{otpType} · {algorithm} · {digits} digits",
+  "@editorScannedPreviewSubtitle": {
+    "placeholders": {
+      "otpType": {
+        "type": "String"
+      },
+      "algorithm": {
+        "type": "String"
+      },
+      "digits": {
+        "type": "int"
+      }
+    }
+  },
+
+  "settingsTitle": "Settings & Backup",
+  "settingsSectionSecurity": "Security",
+  "settingsSectionBackup": "Encrypted Backup (.sahayak)",
+  "settingsSectionAppearance": "Appearance",
+  "settingsSectionAbout": "Privacy & Audit",
+  "settingsBiometricTitle": "Biometric unlock",
+  "settingsBiometricSubtitle": "Bind vault key to Android Keystore (StrongBox / TEE). Invalidates if new biometrics are enrolled.",
+  "settingsBiometricUnavailable": "Strong biometrics are not available or enrolled on this device.",
+  "settingsBiometricPromptEnableTitle": "Enable biometric unlock",
+  "settingsBiometricPromptEnableSubtitle": "Confirm your biometrics to bind this vault to hardware keystore",
+  "settingsBiometricEnabledSnackbar": "Biometric unlock enabled.",
+  "settingsBiometricDisabledSnackbar": "Biometric unlock disabled and vault re-sealed.",
+  "settingsAutoLockTitle": "Auto-lock timeout",
+  "settingsAutoLockImmediate": "Immediately on background",
+  "settingsAutoLock1Min": "After 1 minute",
+  "settingsAutoLock5Min": "After 5 minutes",
+  "settingsChangePasswordTitle": "Change master password",
+  "settingsChangePasswordSubtitle": "Re-wraps vault DEK with a fresh Argon2id salt and full payload re-seal.",
+  "settingsCurrentPasswordLabel": "Current master password",
+  "settingsNewPasswordLabel": "New master password",
+  "settingsConfirmNewPasswordLabel": "Confirm new master password",
+  "settingsPasswordChangedSnackbar": "Master password updated.",
+  "settingsExportBackupTitle": "Export encrypted backup",
+  "settingsExportBackupSubtitle": "Save a portable .sahayak file via Storage Access Framework. Biometric slots are stripped.",
+  "settingsExportConfirmTitle": "Confirm master password",
+  "settingsExportConfirmBody": "Enter your master password to seal a portable encrypted .sahayak backup.",
+  "settingsExportSuccessSnackbar": "Encrypted backup saved successfully.",
+  "settingsImportBackupTitle": "Restore / Merge encrypted backup",
+  "settingsImportBackupSubtitle": "Inspect a .sahayak file and choose Merge or Replace.",
+  "settingsImportPasswordTitle": "Decrypt backup file",
+  "settingsImportPasswordLabel": "Backup master password",
+  "settingsRestoreModeTitle": "Choose restore strategy",
+  "settingsRestoreSummary": "Found {incomingTotal} accounts ({newAccounts} new, {conflictCount} conflicts).",
+  "@settingsRestoreSummary": {
+    "placeholders": {
+      "incomingTotal": {
+        "type": "int"
+      },
+      "newAccounts": {
+        "type": "int"
+      },
+      "conflictCount": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsRestoreModeMerge": "Merge into current vault",
+  "settingsRestoreModeMergeDesc": "Adds new accounts and lets you resolve any conflicts per account.",
+  "settingsRestoreModeReplace": "Replace current vault",
+  "settingsRestoreModeReplaceDesc": "Overwrites all local accounts with the backup. Requires explicit confirmation.",
+  "settingsRestoreReplaceWarning": "This will permanently overwrite your current local vault and remove its local biometric binding.",
+  "settingsRestoreReplaceConfirmCheck": "I understand my current local vault will be replaced.",
+  "settingsConflictTitle": "Resolve account conflicts",
+  "settingsConflictKeepLocal": "Keep local",
+  "settingsConflictUseIncoming": "Use backup",
+  "settingsConflictKeepBoth": "Keep both",
+  "settingsRestoreSuccessSnackbar": "Backup restored ({count} accounts active).",
+  "@settingsRestoreSuccessSnackbar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsThemeTitle": "Theme",
+  "settingsThemeSystem": "System",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsThemeAmoled": "AMOLED Black",
+  "settingsDynamicColorTitle": "Material You dynamic color",
+  "settingsDynamicColorSubtitle": "Adapt accents from device wallpaper on Android 12+.",
+  "settingsDensityTitle": "Card density",
+  "settingsDensityComfortable": "Comfortable",
+  "settingsDensityCompact": "Compact",
+  "settingsPrivacyToggleTitle": "Mask codes by default",
+  "settingsPrivacyToggleSubtitle": "Require tapping an account card to reveal its digits.",
+  "settingsAboutTitle": "Sahayak v1.0.0 (GPL-3.0)",
+  "settingsAboutSubtitle": "Zero INTERNET permission · Zero telemetry · Pure RustCrypto core",
+
+  "errorVaultAlreadyExists": "A vault already exists on this device.",
+  "errorVaultNotFound": "No vault file was found.",
+  "errorVaultLocked": "Unlock your vault first to perform this action.",
+  "errorAuthenticationFailed": "Incorrect master password.",
+  "errorLockedOut": "Vault is temporarily locked out for {seconds}s.",
+  "@errorLockedOut": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "errorIntegrityCheckFailed": "Vault integrity verification failed. The file may be corrupted or tampered with.",
+  "errorUnsupportedVaultVersion": "This backup uses unsupported vault format version {version}.",
+  "@errorUnsupportedVaultVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "errorUnsupportedCipher": "This vault uses an unsupported encryption cipher.",
+  "errorMalformedEnvelope": "The selected file is not a valid .sahayak vault.",
+  "errorBiometricUnavailable": "Biometric unlock is unavailable for this vault.",
+  "errorInvalidOtpUri": "Invalid otpauth:// QR code.",
+  "errorInvalidBase32Secret": "Invalid Base32 secret key.",
+  "errorInvalidAccountParameters": "Please check the account parameters and try again.",
+  "errorAccountNotFound": "That account could not be found.",
+  "errorWeakPassword": "Master password must be at least {minLength} characters.",
+  "@errorWeakPassword": {
+    "placeholders": {
+      "minLength": {
+        "type": "int"
+      }
+    }
+  },
+  "errorReplaceConfirmationRequired": "Please confirm that you want to replace your local vault.",
+  "errorPlatformSecurity": "Device security service error: {detail}",
+  "@errorPlatformSecurity": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "errorFileTooLarge": "Selected file exceeds the 16 MiB security limit.",
+  "errorUnexpected": "An unexpected vault error occurred. Please try again."
+}

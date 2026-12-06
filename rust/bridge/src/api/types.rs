@@ -338,3 +338,209 @@ pub struct ConflictResolutionEntryDto {
     pub account_id: String,
     pub choice: ConflictResolutionChoiceDto,
 }
+
+/// Exhaustive error kind mapped across FFI without requiring Dart `freezed` / `build_runner`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeErrorKind {
+    VaultAlreadyExists,
+    VaultNotFound,
+    VaultLocked,
+    AuthenticationFailed,
+    LockedOut,
+    IntegrityCheckFailed,
+    UnsupportedVaultVersion,
+    UnsupportedCipher,
+    MalformedEnvelope,
+    BiometricSlotUnavailable,
+    InvalidOtpUri,
+    InvalidBase32Secret,
+    InvalidAccountParameters,
+    AccountNotFound,
+    WeakPassword,
+    ReplaceConfirmationRequired,
+    CryptoError,
+    BackoffIntegrityError,
+    IoError,
+}
+
+/// Secret-free structured FFI error payload returned by all `vault_api` functions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BridgeErrorDto {
+    pub kind: BridgeErrorKind,
+    pub message: String,
+    pub failed_attempts: u32,
+    pub lockout_remaining_seconds: u64,
+    pub min_length: u8,
+    pub unsupported_version: u16,
+}
+
+impl fmt::Display for BridgeErrorDto {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for BridgeErrorDto {}
+
+impl From<sahayak_core::VaultError> for BridgeErrorDto {
+    fn from(err: sahayak_core::VaultError) -> Self {
+        let message = err.to_string();
+        match err {
+            sahayak_core::VaultError::VaultAlreadyExists => Self {
+                kind: BridgeErrorKind::VaultAlreadyExists,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::VaultNotFound => Self {
+                kind: BridgeErrorKind::VaultNotFound,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::VaultLocked => Self {
+                kind: BridgeErrorKind::VaultLocked,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::AuthenticationFailed {
+                failed_attempts,
+                lockout_remaining_seconds,
+            } => Self {
+                kind: BridgeErrorKind::AuthenticationFailed,
+                message,
+                failed_attempts,
+                lockout_remaining_seconds,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::LockedOut { remaining_seconds } => Self {
+                kind: BridgeErrorKind::LockedOut,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: remaining_seconds,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::IntegrityCheckFailed => Self {
+                kind: BridgeErrorKind::IntegrityCheckFailed,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::UnsupportedVaultVersion { found } => Self {
+                kind: BridgeErrorKind::UnsupportedVaultVersion,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: found,
+            },
+            sahayak_core::VaultError::UnsupportedCipher { .. } => Self {
+                kind: BridgeErrorKind::UnsupportedCipher,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::MalformedEnvelope { .. } => Self {
+                kind: BridgeErrorKind::MalformedEnvelope,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::BiometricSlotUnavailable => Self {
+                kind: BridgeErrorKind::BiometricSlotUnavailable,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::InvalidOtpUri { .. } => Self {
+                kind: BridgeErrorKind::InvalidOtpUri,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::InvalidBase32Secret { .. } => Self {
+                kind: BridgeErrorKind::InvalidBase32Secret,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::InvalidAccountParameters { .. } => Self {
+                kind: BridgeErrorKind::InvalidAccountParameters,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::AccountNotFound => Self {
+                kind: BridgeErrorKind::AccountNotFound,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::WeakPassword { min_length } => Self {
+                kind: BridgeErrorKind::WeakPassword,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::ReplaceConfirmationRequired => Self {
+                kind: BridgeErrorKind::ReplaceConfirmationRequired,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::CryptoError { .. } => Self {
+                kind: BridgeErrorKind::CryptoError,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::BackoffIntegrityError { .. } => Self {
+                kind: BridgeErrorKind::BackoffIntegrityError,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+            sahayak_core::VaultError::IoError { .. } => Self {
+                kind: BridgeErrorKind::IoError,
+                message,
+                failed_attempts: 0,
+                lockout_remaining_seconds: 0,
+                min_length: 0,
+                unsupported_version: 0,
+            },
+        }
+    }
+}

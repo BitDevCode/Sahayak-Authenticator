@@ -1,0 +1,6 @@
+rust_input: crate::api
+rust_root: rust/bridge
+rust_output: rust/bridge/src/frb_generated.rs
+dart_output: lib/core/ffi
+web: false
+dart_format_line_length: 80
