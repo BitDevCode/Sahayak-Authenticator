@@ -200,8 +200,11 @@ void main() {
       );
 
       // Reveal 8-digit card and verify 4+4 visual grouping.
-      await tester.tap(find.byKey(const Key('account_card_acc-8')));
-      await tester.pump();
+      final card8 = find.byKey(const Key('account_card_acc-8'));
+      await tester.ensureVisible(card8);
+      await tester.pumpAndSettle();
+      await tester.tap(card8);
+      await tester.pumpAndSettle();
       expect(find.text('4829 1034'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

@@ -116,7 +116,7 @@ class SafDocumentManager(
     }
 
     /**
-     * Launches SAF `ACTION_OPEN_DOCUMENT` (`*/*`) and reads up to `16 MiB` into memory.
+     * Launches SAF `ACTION_OPEN_DOCUMENT` (all MIME types) and reads up to `16 MiB` into memory.
      */
     fun importBackup(onComplete: (SafOperationResult<ByteArray>) -> Unit) {
         if (pendingImportCallback != null) {
