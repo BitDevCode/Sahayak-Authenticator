@@ -21,22 +21,24 @@ fn backoff_provider_lock() -> &'static RwLock<Option<Arc<dyn BackoffIntegrityPro
 pub fn install_backoff_integrity_provider(
     provider: Arc<dyn BackoffIntegrityProvider>,
 ) -> Result<(), VaultError> {
-    let mut guard = backoff_provider_lock()
-        .write()
-        .map_err(|_| VaultError::BackoffIntegrityError {
-            message: "backoff integrity provider lock poisoned".to_owned(),
-        })?;
+    let mut guard =
+        backoff_provider_lock()
+            .write()
+            .map_err(|_| VaultError::BackoffIntegrityError {
+                message: "backoff integrity provider lock poisoned".to_owned(),
+            })?;
     *guard = Some(provider);
     Ok(())
 }
 
 /// Clears any registered `BackoffIntegrityProvider` (used in tests and teardown).
 pub fn clear_backoff_integrity_provider() -> Result<(), VaultError> {
-    let mut guard = backoff_provider_lock()
-        .write()
-        .map_err(|_| VaultError::BackoffIntegrityError {
-            message: "backoff integrity provider lock poisoned".to_owned(),
-        })?;
+    let mut guard =
+        backoff_provider_lock()
+            .write()
+            .map_err(|_| VaultError::BackoffIntegrityError {
+                message: "backoff integrity provider lock poisoned".to_owned(),
+            })?;
     *guard = None;
     Ok(())
 }

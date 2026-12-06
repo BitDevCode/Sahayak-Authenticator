@@ -53,7 +53,12 @@ impl BackoffIntegrityProvider for AndroidBackoffIntegrityProvider {
             .map_err(|err| jni_backoff_err("attach_current_thread", &err))?;
 
         let raw = env
-            .call_method(self.backoff_manager.as_obj(), "getClockSnapshot", "()[J", &[])
+            .call_method(
+                self.backoff_manager.as_obj(),
+                "getClockSnapshot",
+                "()[J",
+                &[],
+            )
             .map_err(|err| jni_backoff_err("getClockSnapshot", &err))?
             .l()
             .map_err(|err| jni_backoff_err("getClockSnapshot.l", &err))?;
