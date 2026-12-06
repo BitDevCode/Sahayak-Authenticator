@@ -11,7 +11,7 @@ pub const INNER_SCHEMA_VERSION_V1: u16 = 1;
 
 /// Single 2FA account record persisted inside the encrypted inner vault JSON.
 ///
-/// Includes immutable UUIDv4 `id`, 64-bit timestamps, and `deleted_at` soft-delete
+/// Includes immutable `UUIDv4` `id`, 64-bit timestamps, and `deleted_at` soft-delete
 /// tombstones so v1 Merge restores and v2 BYOS sync work without breaking v1 vaults.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
 pub struct VaultAccount {

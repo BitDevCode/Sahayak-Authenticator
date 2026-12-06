@@ -22,8 +22,9 @@ impl fmt::Debug for UnlockedVault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("UnlockedVault")
             .field("vault_id", &self.vault_id)
+            .field("key_slot_count", &self.header.key_slots.len())
             .field("dek", &"[REDACTED]")
             .field("inner", &self.inner)
-            .finish()
+            .finish_non_exhaustive()
     }
 }

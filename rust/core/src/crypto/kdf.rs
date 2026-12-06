@@ -15,7 +15,7 @@ pub const ARGON2_MEMORY_KIB_V1: u32 = 65_536;
 pub const ARGON2_ITERATIONS_V1: u32 = 3;
 pub const ARGON2_PARALLELISM_V1: u32 = 1;
 
-/// Safety bounds enforced when opening a v1 vault header to reject KDF downgrade or memory DoS.
+/// Safety bounds enforced when opening a v1 vault header to reject KDF downgrade or memory `DoS`.
 const MIN_ALLOWED_MEMORY_KIB: u32 = 65_536;
 const MAX_ALLOWED_MEMORY_KIB: u32 = 262_144;
 const MIN_ALLOWED_ITERATIONS: u32 = 3;
@@ -51,7 +51,7 @@ impl Argon2Params {
         })
     }
 
-    /// Validates that KDF parameters strictly satisfy v1 anti-downgrade & DoS bounds
+    /// Validates that KDF parameters strictly satisfy v1 anti-downgrade & `DoS` bounds
     /// and returns the decoded 16-byte salt.
     pub fn validate_and_decode_salt(&self) -> Result<[u8; SALT_LEN], VaultError> {
         if self.algorithm != ARGON2_ALGORITHM_ID {

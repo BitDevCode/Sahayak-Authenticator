@@ -11,7 +11,7 @@ use crate::otp::{
     MAX_TOTP_PERIOD_SECONDS, MIN_OTP_DIGITS, MIN_TOTP_PERIOD_SECONDS, OtpType,
 };
 
-/// Maximum accepted raw `otpauth://` URI byte length (DoS protection).
+/// Maximum accepted raw `otpauth://` URI byte length (`DoS` protection).
 pub const MAX_OTPAUTH_URI_LEN: usize = 2048;
 
 /// Maximum sanitized character length for issuer and account labels.

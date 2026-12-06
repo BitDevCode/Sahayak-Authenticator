@@ -17,7 +17,7 @@ pub const VAULT_MAGIC: [u8; 4] = *b"SHYK";
 /// Current versioned vault binary envelope format version.
 pub const FORMAT_VERSION_V1: u16 = 1;
 
-/// Exact fixed prefix size: magic (4) + format_version (2) + header_len (4).
+/// Exact fixed prefix size: magic (4) + `format_version` (2) + `header_len` (4).
 pub const ENVELOPE_PREFIX_LEN: usize = 10;
 
 /// Strict allowlisted AEAD cipher identifier for v1 vaults.
@@ -86,6 +86,7 @@ impl VaultHeader {
     }
 
     /// Produces a backup-safe header clone with all device-local biometric slots stripped.
+    #[must_use]
     pub fn clone_for_portable_export(&self, exported_at: i64) -> Self {
         let mut cloned = self.clone();
         cloned.remove_biometric_slots();

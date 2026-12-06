@@ -41,8 +41,8 @@ impl fmt::Debug for NormalizedBase32Secret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("NormalizedBase32Secret")
             .field("byte_len", &self.raw_bytes.len())
-            .field("secret", &"[REDACTED]")
-            .finish()
+            .field("canonical_base32", &"[REDACTED]")
+            .finish_non_exhaustive()
     }
 }
 
