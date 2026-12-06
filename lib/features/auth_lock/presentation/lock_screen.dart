@@ -30,9 +30,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final password = _passwordController.text;
     if (password.isEmpty) return;
     _passwordController.clear();
-    await ref
-        .read(vaultSessionProvider.notifier)
-        .unlockWithPassword(password);
+    await ref.read(vaultSessionProvider.notifier).unlockWithPassword(password);
   }
 
   Future<void> _triggerBiometricUnlock() async {
@@ -230,7 +228,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                         const SizedBox(width: AppSpacing.s12),
                         Expanded(
                           child: Text(
-                            session.lastFailure is AuthenticationFailedFailure &&
+                            session.lastFailure
+                                        is AuthenticationFailedFailure &&
                                     session.failedAttempts > 0
                                 ? l10n.lockFailedAttemptsHint(
                                     session.failedAttempts,

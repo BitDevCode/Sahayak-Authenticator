@@ -56,5 +56,6 @@ final vaultPathsProvider = Provider<VaultPaths>(
 );
 
 final unixClockProvider = Provider<UnixClock>(
-  (ref) => () => DateTime.now().millisecondsSinceEpoch ~/ 1000,
+  (ref) =>
+      () => DateTime.now().millisecondsSinceEpoch ~/ 1000,
 );

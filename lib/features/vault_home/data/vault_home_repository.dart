@@ -49,8 +49,10 @@ final class VaultHomeRepository {
     return VaultHomeState(items: items, availableTags: sortedTags);
   }
 
-  Future<void> copySensitiveOtp({required String rawCode, required String label}) =>
-      security.copySensitiveOtp(code: rawCode, label: label);
+  Future<void> copySensitiveOtp({
+    required String rawCode,
+    required String label,
+  }) => security.copySensitiveOtp(code: rawCode, label: label);
 
   Future<AccountSummary> togglePin(AccountSummary account) =>
       bridge.updateAccountMetadata(

@@ -381,10 +381,8 @@ final class FrbVaultBridgeClient implements VaultBridgeClient {
     required String vaultPath,
     required int nowUnixS,
   }) => _guard(
-    () => frb_api.disableBiometricSlot(
-      vaultPath: vaultPath,
-      nowUnixS: nowUnixS,
-    ),
+    () =>
+        frb_api.disableBiometricSlot(vaultPath: vaultPath, nowUnixS: nowUnixS),
   );
 
   Future<T> _guard<T>(Future<T> Function() action) async {
@@ -399,44 +397,46 @@ final class FrbVaultBridgeClient implements VaultBridgeClient {
     }
   }
 
-  AppFailure _mapBridgeError(frb_types.BridgeErrorDto err) => switch (err.kind) {
-    frb_types.BridgeErrorKind.vaultAlreadyExists =>
-      const VaultAlreadyExistsFailure(),
-    frb_types.BridgeErrorKind.vaultNotFound => const VaultNotFoundFailure(),
-    frb_types.BridgeErrorKind.vaultLocked => const VaultLockedFailure(),
-    frb_types.BridgeErrorKind.authenticationFailed =>
-      AuthenticationFailedFailure(
-        failedAttempts: err.failedAttempts,
-        lockoutRemainingSeconds: err.lockoutRemainingSeconds.toInt(),
-      ),
-    frb_types.BridgeErrorKind.lockedOut => LockedOutFailure(
-      remainingSeconds: err.lockoutRemainingSeconds.toInt(),
-    ),
-    frb_types.BridgeErrorKind.integrityCheckFailed =>
-      const IntegrityCheckFailure(),
-    frb_types.BridgeErrorKind.unsupportedVaultVersion =>
-      UnsupportedVaultVersionFailure(foundVersion: err.unsupportedVersion),
-    frb_types.BridgeErrorKind.unsupportedCipher =>
-      const UnsupportedCipherFailure(),
-    frb_types.BridgeErrorKind.malformedEnvelope =>
-      const MalformedEnvelopeFailure(),
-    frb_types.BridgeErrorKind.biometricSlotUnavailable =>
-      const BiometricSlotUnavailableFailure(),
-    frb_types.BridgeErrorKind.invalidOtpUri => const InvalidOtpUriFailure(),
-    frb_types.BridgeErrorKind.invalidBase32Secret =>
-      const InvalidBase32SecretFailure(),
-    frb_types.BridgeErrorKind.invalidAccountParameters =>
-      const InvalidAccountParametersFailure(),
-    frb_types.BridgeErrorKind.accountNotFound => const AccountNotFoundFailure(),
-    frb_types.BridgeErrorKind.weakPassword => WeakPasswordFailure(
-      minLength: err.minLength,
-    ),
-    frb_types.BridgeErrorKind.replaceConfirmationRequired =>
-      const ReplaceConfirmationRequiredFailure(),
-    frb_types.BridgeErrorKind.cryptoError ||
-    frb_types.BridgeErrorKind.backoffIntegrityError ||
-    frb_types.BridgeErrorKind.ioError => const UnexpectedVaultFailure(),
-  };
+  AppFailure _mapBridgeError(frb_types.BridgeErrorDto err) =>
+      switch (err.kind) {
+        frb_types.BridgeErrorKind.vaultAlreadyExists =>
+          const VaultAlreadyExistsFailure(),
+        frb_types.BridgeErrorKind.vaultNotFound => const VaultNotFoundFailure(),
+        frb_types.BridgeErrorKind.vaultLocked => const VaultLockedFailure(),
+        frb_types.BridgeErrorKind.authenticationFailed =>
+          AuthenticationFailedFailure(
+            failedAttempts: err.failedAttempts,
+            lockoutRemainingSeconds: err.lockoutRemainingSeconds.toInt(),
+          ),
+        frb_types.BridgeErrorKind.lockedOut => LockedOutFailure(
+          remainingSeconds: err.lockoutRemainingSeconds.toInt(),
+        ),
+        frb_types.BridgeErrorKind.integrityCheckFailed =>
+          const IntegrityCheckFailure(),
+        frb_types.BridgeErrorKind.unsupportedVaultVersion =>
+          UnsupportedVaultVersionFailure(foundVersion: err.unsupportedVersion),
+        frb_types.BridgeErrorKind.unsupportedCipher =>
+          const UnsupportedCipherFailure(),
+        frb_types.BridgeErrorKind.malformedEnvelope =>
+          const MalformedEnvelopeFailure(),
+        frb_types.BridgeErrorKind.biometricSlotUnavailable =>
+          const BiometricSlotUnavailableFailure(),
+        frb_types.BridgeErrorKind.invalidOtpUri => const InvalidOtpUriFailure(),
+        frb_types.BridgeErrorKind.invalidBase32Secret =>
+          const InvalidBase32SecretFailure(),
+        frb_types.BridgeErrorKind.invalidAccountParameters =>
+          const InvalidAccountParametersFailure(),
+        frb_types.BridgeErrorKind.accountNotFound =>
+          const AccountNotFoundFailure(),
+        frb_types.BridgeErrorKind.weakPassword => WeakPasswordFailure(
+          minLength: err.minLength,
+        ),
+        frb_types.BridgeErrorKind.replaceConfirmationRequired =>
+          const ReplaceConfirmationRequiredFailure(),
+        frb_types.BridgeErrorKind.cryptoError ||
+        frb_types.BridgeErrorKind.backoffIntegrityError ||
+        frb_types.BridgeErrorKind.ioError => const UnexpectedVaultFailure(),
+      };
 
   VaultStatus _mapStatus(frb_types.VaultStatusDto dto) => VaultStatus(
     exists: dto.exists,

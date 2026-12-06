@@ -49,34 +49,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Vault Setup validates password, creates vault, and opens Vault Home', (
-    tester,
-  ) async {
-    final bridge = FakeVaultBridgeClient();
-    final security = FakeAndroidSecurityChannel();
+  testWidgets(
+    'Vault Setup validates password, creates vault, and opens Vault Home',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient();
+      final security = FakeAndroidSecurityChannel();
 
-    await pumpApp(tester, bridge: bridge, security: security);
+      await pumpApp(tester, bridge: bridge, security: security);
 
-    expect(find.text('Create your offline vault'), findsOneWidget);
+      expect(find.text('Create your offline vault'), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const Key('setup_master_password_field')),
-      'CorrectHorseBattery99!',
-    );
-    await tester.enterText(
-      find.byKey(const Key('setup_confirm_password_field')),
-      'CorrectHorseBattery99!',
-    );
-    await tester.pump();
-    expect(find.text('Password strength: Strong'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('setup_master_password_field')),
+        'CorrectHorseBattery99!',
+      );
+      await tester.enterText(
+        find.byKey(const Key('setup_confirm_password_field')),
+        'CorrectHorseBattery99!',
+      );
+      await tester.pump();
+      expect(find.text('Password strength: Strong'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('setup_create_vault_button')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('setup_create_vault_button')));
+      await tester.pumpAndSettle();
 
-    expect(bridge.exists, isTrue);
-    expect(bridge.isUnlocked, isTrue);
-    expect(find.text('No accounts yet'), findsOneWidget);
-  });
+      expect(bridge.exists, isTrue);
+      expect(bridge.isUnlocked, isTrue);
+      expect(find.text('No accounts yet'), findsOneWidget);
+    },
+  );
 
   testWidgets('Lock Screen shows lockout banner and key_invalidated banner', (
     tester,
@@ -107,7 +108,10 @@ void main() {
     await tester.tap(find.byKey(const Key('lock_biometric_button')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('lock_key_invalidated_banner')), findsOneWidget);
+    expect(
+      find.byKey(const Key('lock_key_invalidated_banner')),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -210,46 +214,47 @@ void main() {
     },
   );
 
-  testWidgets('Add Account modal validates Base32 live and saves manual account', (
-    tester,
-  ) async {
-    final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
-    final security = FakeAndroidSecurityChannel();
+  testWidgets(
+    'Add Account modal validates Base32 live and saves manual account',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final security = FakeAndroidSecurityChannel();
 
-    await pumpApp(tester, bridge: bridge, security: security);
+      await pumpApp(tester, bridge: bridge, security: security);
 
-    await tester.tap(find.byKey(const Key('home_add_account_fab')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const Key('editor_issuer_field')),
-      'Fastmail',
-    );
-    await tester.enterText(
-      find.byKey(const Key('editor_account_name_field')),
-      'user@fastmail.com',
-    );
-    await tester.enterText(
-      find.byKey(const Key('editor_secret_field')),
-      'INVALID!KEY',
-    );
-    await tester.pump();
-    expect(
-      find.text('Enter a valid RFC 4648 Base32 secret (A–Z, 2–7)'),
-      findsOneWidget,
-    );
+      await tester.enterText(
+        find.byKey(const Key('editor_issuer_field')),
+        'Fastmail',
+      );
+      await tester.enterText(
+        find.byKey(const Key('editor_account_name_field')),
+        'user@fastmail.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('editor_secret_field')),
+        'INVALID!KEY',
+      );
+      await tester.pump();
+      expect(
+        find.text('Enter a valid RFC 4648 Base32 secret (A–Z, 2–7)'),
+        findsOneWidget,
+      );
 
-    await tester.enterText(
-      find.byKey(const Key('editor_secret_field')),
-      'JBSWY3DPEHPK3PXP',
-    );
-    await tester.pump();
-    expect(find.text('Valid Base32 secret'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('editor_secret_field')),
+        'JBSWY3DPEHPK3PXP',
+      );
+      await tester.pump();
+      expect(find.text('Valid Base32 secret'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('editor_save_button')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('editor_save_button')));
+      await tester.pumpAndSettle();
 
-    expect(bridge.accounts.length, 1);
-    expect(find.text('Fastmail'), findsOneWidget);
-  });
+      expect(bridge.accounts.length, 1);
+      expect(find.text('Fastmail'), findsOneWidget);
+    },
+  );
 }

@@ -64,8 +64,7 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
       final status = await _repo.createVault(masterPassword);
       if (!ref.mounted) return null;
       final capability =
-          current?.biometricCapability ??
-          DeviceBiometricCapability.unavailable;
+          current?.biometricCapability ?? DeviceBiometricCapability.unavailable;
       _cancelLockoutTimer();
       state = AsyncData(
         VaultSessionState.fromStatus(
@@ -212,8 +211,7 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
       );
       if (!ref.mounted) return null;
       final capability =
-          current?.biometricCapability ??
-          DeviceBiometricCapability.unavailable;
+          current?.biometricCapability ?? DeviceBiometricCapability.unavailable;
       _cancelLockoutTimer();
       state = AsyncData(
         VaultSessionState.fromStatus(

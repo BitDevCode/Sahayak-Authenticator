@@ -52,9 +52,8 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
     final l10n = AppLocalizations.of(context);
     final added = await AccountEditorSheet.show(context);
     if (!mounted || added != true) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.editorAccountAddedSnackbar)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.editorAccountAddedSnackbar)));
   }
 
   Future<void> _openAccountActions(AccountOtpView item) async {
@@ -159,13 +158,10 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    await ref
-        .read(vaultHomeControllerProvider.notifier)
-        .softDelete(account.id);
+    await ref.read(vaultHomeControllerProvider.notifier).softDelete(account.id);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.homeAccountDeletedSnackbar)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.homeAccountDeletedSnackbar)));
   }
 
   Future<void> _lockVaultNow() async {
@@ -433,9 +429,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
             ),
             const SizedBox(height: AppSpacing.s16),
             Text(
-              hasAccounts
-                  ? l10n.homeNoSearchResultsTitle
-                  : l10n.homeEmptyTitle,
+              hasAccounts ? l10n.homeNoSearchResultsTitle : l10n.homeEmptyTitle,
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),

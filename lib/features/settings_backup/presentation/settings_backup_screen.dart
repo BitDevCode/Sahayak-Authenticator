@@ -315,9 +315,7 @@ class SettingsBackupScreen extends ConsumerWidget {
               controller: controller,
               obscureText: true,
               autofocus: true,
-              decoration: InputDecoration(
-                labelText: l10n.lockPasswordLabel,
-              ),
+              decoration: InputDecoration(labelText: l10n.lockPasswordLabel),
             ),
           ],
         ),

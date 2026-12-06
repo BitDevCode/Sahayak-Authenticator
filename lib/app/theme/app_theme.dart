@@ -18,13 +18,14 @@ abstract final class AppTheme {
   static const Color _amoledSurfaceContainerHigh = Color(0xFF161C1C);
 
   static ThemeData light({ColorScheme? dynamicScheme}) {
-    final scheme =
-        dynamicScheme ??
-        ColorScheme.fromSeed(seedColor: _seedColor);
+    final scheme = dynamicScheme ?? ColorScheme.fromSeed(seedColor: _seedColor);
     return _buildTheme(scheme);
   }
 
-  static ThemeData dark({ColorScheme? dynamicScheme, bool amoledBlack = false}) {
+  static ThemeData dark({
+    ColorScheme? dynamicScheme,
+    bool amoledBlack = false,
+  }) {
     final base =
         dynamicScheme ??
         ColorScheme.fromSeed(

@@ -11,8 +11,9 @@ sealed class AppFailure implements Exception {
     VaultNotFoundFailure() => l10n.errorVaultNotFound,
     VaultLockedFailure() => l10n.errorVaultLocked,
     AuthenticationFailedFailure() => l10n.errorAuthenticationFailed,
-    LockedOutFailure(:final remainingSeconds) =>
-      l10n.errorLockedOut(remainingSeconds),
+    LockedOutFailure(:final remainingSeconds) => l10n.errorLockedOut(
+      remainingSeconds,
+    ),
     IntegrityCheckFailure() => l10n.errorIntegrityCheckFailed,
     UnsupportedVaultVersionFailure(:final foundVersion) =>
       l10n.errorUnsupportedVaultVersion(foundVersion),

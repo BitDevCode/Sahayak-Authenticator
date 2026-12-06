@@ -486,9 +486,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             TextButton.icon(
               key: const Key('editor_advanced_toggle'),
               onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
-              icon: Icon(
-                _showAdvanced ? Icons.expand_less : Icons.expand_more,
-              ),
+              icon: Icon(_showAdvanced ? Icons.expand_less : Icons.expand_more),
               label: Text(l10n.editorAdvancedToggle),
             ),
             if (_showAdvanced) ...[
