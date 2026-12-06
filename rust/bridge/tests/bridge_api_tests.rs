@@ -193,7 +193,10 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
     // Export encrypted backup (requires master password confirmation).
     assert!(matches!(
         export_encrypted_backup_bytes(backoff_str.clone(), "wrong-pw".to_owned(), 1_765_000_040),
-        Err(BridgeErrorDto { kind: BridgeErrorKind::AuthenticationFailed, .. })
+        Err(BridgeErrorDto {
+            kind: BridgeErrorKind::AuthenticationFailed,
+            ..
+        })
     ));
     let backup = export_encrypted_backup_bytes(
         backoff_str.clone(),
@@ -212,7 +215,10 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
     lock_vault()?;
     assert!(matches!(
         list_accounts(),
-        Err(BridgeErrorDto { kind: BridgeErrorKind::VaultLocked, .. })
+        Err(BridgeErrorDto {
+            kind: BridgeErrorKind::VaultLocked,
+            ..
+        })
     ));
 
     // Locked vault rejects Replace and Merge restore.
@@ -227,7 +233,10 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
             Vec::new(),
             1_765_000_055,
         ),
-        Err(BridgeErrorDto { kind: BridgeErrorKind::VaultLocked, .. })
+        Err(BridgeErrorDto {
+            kind: BridgeErrorKind::VaultLocked,
+            ..
+        })
     ));
 
     assert!(matches!(
@@ -236,7 +245,10 @@ fn bridge_full_ffi_lifecycle_zero_secret_dtos_and_guards() -> TestResult {
             backoff_str.clone(),
             "bridge-master-pass-1".to_owned(),
         ),
-        Err(BridgeErrorDto { kind: BridgeErrorKind::AuthenticationFailed, .. })
+        Err(BridgeErrorDto {
+            kind: BridgeErrorKind::AuthenticationFailed,
+            ..
+        })
     ));
     let unlocked = unlock_vault_with_password(
         vault_str.clone(),

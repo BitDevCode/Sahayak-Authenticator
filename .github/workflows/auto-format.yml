@@ -1,0 +1,57 @@
+name: Auto-Format Rust & Dart
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    name: Format Rust and Dart Sources
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Rust stable toolchain with rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Setup Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Format Rust workspace
+        working-directory: rust
+        run: cargo fmt --all
+
+      - name: Format hand-written Dart sources & tests
+        run: |
+          dart format \
+            lib/main.dart \
+            lib/app \
+            lib/core/errors \
+            lib/core/ffi/vault_models.dart \
+            lib/core/ffi/vault_bridge_client.dart \
+            lib/core/lifecycle \
+            lib/core/platform \
+            lib/core/providers \
+            lib/features \
+            test
+
+      - name: Commit and push formatting changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "style: auto-format Rust and Dart"
+            git push
+          else
+            echo "No formatting changes needed."
+          fi

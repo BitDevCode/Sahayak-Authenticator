@@ -47,6 +47,12 @@ jobs:
       - name: Generate ARB localizations
         run: flutter gen-l10n
 
+      - name: Static analysis (zero infos/warnings)
+        run: flutter analyze --fatal-infos
+
+      - name: Run Flutter unit & widget tests
+        run: flutter test --reporter expanded
+
       - name: Format check (hand-written Dart sources & tests)
         run: |
           dart format --output=none --set-exit-if-changed \
@@ -60,12 +66,6 @@ jobs:
             lib/core/providers \
             lib/features \
             test
-
-      - name: Static analysis (zero infos/warnings)
-        run: flutter analyze --fatal-infos
-
-      - name: Run Flutter unit & widget tests
-        run: flutter test --reporter expanded
 
   android-kotlin-tests:
     name: Android Kotlin Security Bridge JVM Unit Tests
@@ -96,12 +96,12 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.11.1
+          gradle-version: 9.5.0
 
       - name: Run Android Kotlin JVM unit tests
         working-directory: android
         run: |
           if [ ! -x ./gradlew ]; then
-            gradle wrapper --gradle-version 8.11.1
+            gradle wrapper --gradle-version 9.5.0
           fi
           ./gradlew testDebugUnitTest
