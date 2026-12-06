@@ -26,6 +26,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Fetch Flutter dependencies (populates .dart_tool/package_config.json)
+        run: flutter pub get
+
       - name: Format Rust workspace
         working-directory: rust
         run: cargo fmt --all
@@ -46,10 +49,10 @@ jobs:
 
       - name: Commit and push formatting changes
         run: |
-          if [ -n "$(git status --porcelain)" ]; then
+          if [ -n "$(git status --porcelain -- rust lib test)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -A
+            git add -- rust lib test
             git commit -m "style: auto-format Rust and Dart"
             git push
           else
