@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/app/theme/app_theme.dart';
@@ -106,7 +107,7 @@ class AccountOtpCard extends StatelessWidget {
                         size: compact ? 40 : 44,
                       )
                     else
-                      IconButton.tonal(
+                      IconButton.filledTonal(
                         key: Key('hotp_next_button_${account.id}'),
                         tooltip: l10n.actionNextHotpCode,
                         onPressed: onIncrementHotp,
@@ -116,7 +117,6 @@ class AccountOtpCard extends StatelessWidget {
                 ),
                 SizedBox(height: compact ? AppSpacing.s8 : AppSpacing.s12),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: FittedBox(

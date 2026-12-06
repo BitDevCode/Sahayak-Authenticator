@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +52,7 @@ void main() {
   testWidgets('Vault Setup validates password, creates vault, and opens Vault Home', (
     tester,
   ) async {
-    final bridge = FakeVaultBridgeClient(exists: false, isUnlocked: false);
+    final bridge = FakeVaultBridgeClient();
     final security = FakeAndroidSecurityChannel();
 
     await pumpApp(tester, bridge: bridge, security: security);
@@ -82,7 +83,6 @@ void main() {
   ) async {
     final bridge = FakeVaultBridgeClient(
       exists: true,
-      isUnlocked: false,
       biometricSlotPresent: true,
       lockoutRemainingSeconds: 30,
       failedAttempts: 5,

@@ -81,7 +81,6 @@ void main() {
     test('5 consecutive wrong passwords trigger exponential lockout', () async {
       final bridge = FakeVaultBridgeClient(
         exists: true,
-        isUnlocked: false,
         masterPassword: 'super-secret-passphrase',
       );
       final security = FakeAndroidSecurityChannel();
@@ -112,7 +111,6 @@ void main() {
       () async {
         final bridge = FakeVaultBridgeClient(
           exists: true,
-          isUnlocked: false,
           biometricSlotPresent: true,
         );
         final security = FakeAndroidSecurityChannel(
@@ -232,7 +230,6 @@ void main() {
           exists: true,
           isUnlocked: true,
           biometricSlotPresent: true,
-          masterPassword: 'correct-horse-battery',
         );
         final security = FakeAndroidSecurityChannel(
           activeAlias: 'sahayak_bio_v1_old_vault',

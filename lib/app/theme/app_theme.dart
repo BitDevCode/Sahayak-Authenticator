@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 
@@ -19,10 +20,7 @@ abstract final class AppTheme {
   static ThemeData light({ColorScheme? dynamicScheme}) {
     final scheme =
         dynamicScheme ??
-        ColorScheme.fromSeed(
-          seedColor: _seedColor,
-          brightness: Brightness.light,
-        );
+        ColorScheme.fromSeed(seedColor: _seedColor);
     return _buildTheme(scheme);
   }
 

@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_zxing/scanner.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
@@ -36,7 +37,7 @@ class _QrCameraScannerViewState extends State<QrCameraScannerView> {
               onDetect: (capture) {
                 if (_handledDetection) return;
                 final rawText = capture.barcode.text;
-                if (rawText == null || rawText.trim().isEmpty) return;
+                if (rawText.trim().isEmpty) return;
                 _handledDetection = true;
                 widget.onUriDetected(rawText.trim());
               },
