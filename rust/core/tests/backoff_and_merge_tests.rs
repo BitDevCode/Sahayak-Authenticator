@@ -191,7 +191,7 @@ fn backup_merge_conflict_resolution_and_replace_sentinel_initialization() -> Tes
         svc_b.inspect_backup_for_restore(&vault_b_path, &backup_v1, "shared-vault-password")?;
     assert_eq!(preview_initial.incoming_total, 3);
     assert_eq!(preview_initial.new_accounts, 3);
-    assert!(preview_initial.conflicts.is_empty());
+    assert_eq!(preview_initial.conflicts, Vec::new());
 
     let restored_b = svc_b.execute_backup_restore(
         &vault_b_path,

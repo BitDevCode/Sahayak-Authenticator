@@ -218,7 +218,8 @@ fn biometric_slot_metadata_tamper_fails_slot_aad() -> TestResult {
         1_765_000_010,
     )?;
 
-    let parsed = parse_envelope(&fs::read(&vault_path)?)?;
+    let vault_bytes = fs::read(&vault_path)?;
+    let parsed = parse_envelope(&vault_bytes)?;
     let mut tampered_slot = parsed
         .header
         .biometric_slot()
