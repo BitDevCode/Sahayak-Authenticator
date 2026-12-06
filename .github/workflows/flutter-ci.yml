@@ -104,4 +104,4 @@ jobs:
           if [ ! -x ./gradlew ]; then
             gradle wrapper --gradle-version 9.5.0
           fi
-          ./gradlew testDebugUnitTest
+          ./gradlew :app:testDebugUnitTest
