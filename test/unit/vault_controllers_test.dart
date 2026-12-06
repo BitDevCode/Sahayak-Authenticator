@@ -143,170 +143,186 @@ void main() {
       },
     );
 
-    test('lockAndPurgeUnlockedProviders locks Rust, clears clipboard, and purges filters', () async {
-      final bridge = FakeVaultBridgeClient(
-        exists: true,
-        isUnlocked: true,
-        initialAccounts: const [
-          AccountSummary(
-            id: 'a1',
-            issuer: 'GitHub',
-            accountName: 'bitdevcode',
-            otpType: VaultOtpType.totp,
-            algorithm: VaultHashAlgorithm.sha1,
-            digits: 6,
-            period: 30,
-            counter: 0,
-            tags: ['Work'],
-            pinned: false,
-            updatedAt: 1765000000,
-          ),
-        ],
-      );
-      final security = FakeAndroidSecurityChannel();
-      final container = await createContainer(
-        bridge: bridge,
-        security: security,
-      );
-      addTearDown(container.dispose);
+    test(
+      'lockAndPurgeUnlockedProviders locks Rust, clears clipboard, and purges filters',
+      () async {
+        final bridge = FakeVaultBridgeClient(
+          exists: true,
+          isUnlocked: true,
+          initialAccounts: const [
+            AccountSummary(
+              id: 'a1',
+              issuer: 'GitHub',
+              accountName: 'bitdevcode',
+              otpType: VaultOtpType.totp,
+              algorithm: VaultHashAlgorithm.sha1,
+              digits: 6,
+              period: 30,
+              counter: 0,
+              tags: ['Work'],
+              pinned: false,
+              updatedAt: 1765000000,
+            ),
+          ],
+        );
+        final security = FakeAndroidSecurityChannel();
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+        );
+        addTearDown(container.dispose);
 
-      await container.read(vaultSessionProvider.future);
-      await container.read(vaultHomeControllerProvider.future);
-      container.read(searchQueryProvider.notifier).setQuery('GitHub');
-      container.read(selectedTagProvider.notifier).select('Work');
-      container.read(revealedAccountIdsProvider.notifier).toggle('a1');
+        await container.read(vaultSessionProvider.future);
+        await container.read(vaultHomeControllerProvider.future);
+        container.read(searchQueryProvider.notifier).setQuery('GitHub');
+        container.read(selectedTagProvider.notifier).select('Work');
+        container.read(revealedAccountIdsProvider.notifier).toggle('a1');
 
-      await lockAndPurgeUnlockedProviders(container);
+        await lockAndPurgeUnlockedProviders(container);
 
-      expect(bridge.lockCallCount, 1);
-      expect(security.clearClipboardCallCount, 1);
-      expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
-      expect(container.read(searchQueryProvider), isEmpty);
-      expect(container.read(selectedTagProvider), isNull);
-      expect(container.read(revealedAccountIdsProvider), isEmpty);
-    });
+        expect(bridge.lockCallCount, 1);
+        expect(security.clearClipboardCallCount, 1);
+        expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+        expect(container.read(searchQueryProvider), isEmpty);
+        expect(container.read(selectedTagProvider), isNull);
+        expect(container.read(revealedAccountIdsProvider), isEmpty);
+      },
+    );
   });
 
   group('SettingsBackupController & AccountEditorController', () {
-    test('disabling biometrics deletes Keystore key before calling Rust disableBiometricSlot', () async {
-      final bridge = FakeVaultBridgeClient(
-        exists: true,
-        isUnlocked: true,
-        biometricSlotPresent: true,
-      );
-      final security = FakeAndroidSecurityChannel();
-      final container = await createContainer(
-        bridge: bridge,
-        security: security,
-      );
-      addTearDown(container.dispose);
+    test(
+      'disabling biometrics deletes Keystore key before calling Rust disableBiometricSlot',
+      () async {
+        final bridge = FakeVaultBridgeClient(
+          exists: true,
+          isUnlocked: true,
+          biometricSlotPresent: true,
+        );
+        final security = FakeAndroidSecurityChannel();
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+        );
+        addTearDown(container.dispose);
 
-      await container.read(vaultSessionProvider.future);
-      final failure = await container
-          .read(settingsBackupControllerProvider.notifier)
-          .setBiometricsEnabled(
-            enabled: false,
-            promptTitle: 'Bio',
-            promptSubtitle: 'Sub',
-            negativeButtonText: 'Cancel',
-          );
+        await container.read(vaultSessionProvider.future);
+        final failure = await container
+            .read(settingsBackupControllerProvider.notifier)
+            .setBiometricsEnabled(
+              enabled: false,
+              promptTitle: 'Bio',
+              promptSubtitle: 'Sub',
+              negativeButtonText: 'Cancel',
+            );
 
-      expect(failure, isNull);
-      expect(security.callLog, contains('deleteBiometricKey'));
-      expect(bridge.disableBiometricSlotCallCount, 1);
-      expect(
-        container.read(vaultSessionProvider).value?.biometricSlotPresent,
-        isFalse,
-      );
-    });
+        expect(failure, isNull);
+        expect(security.callLog, contains('deleteBiometricKey'));
+        expect(bridge.disableBiometricSlotCallCount, 1);
+        expect(
+          container.read(vaultSessionProvider).value?.biometricSlotPresent,
+          isFalse,
+        );
+      },
+    );
 
-    test('export backup formats timestamped filename and Replace restore cleans stale alias', () async {
-      final bridge = FakeVaultBridgeClient(
-        exists: true,
-        isUnlocked: true,
-        biometricSlotPresent: true,
-      );
-      final security = FakeAndroidSecurityChannel(
-        activeAlias: 'sahayak_bio_v1_old_vault',
-      );
-      final container = await createContainer(
-        bridge: bridge,
-        security: security,
-      );
-      addTearDown(container.dispose);
+    test(
+      'export backup formats timestamped filename and Replace restore cleans stale alias',
+      () async {
+        final bridge = FakeVaultBridgeClient(
+          exists: true,
+          isUnlocked: true,
+          biometricSlotPresent: true,
+        );
+        final security = FakeAndroidSecurityChannel(
+          activeAlias: 'sahayak_bio_v1_old_vault',
+        );
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+        );
+        addTearDown(container.dispose);
 
-      await container.read(vaultSessionProvider.future);
-      await container.read(vaultHomeControllerProvider.future);
+        await container.read(vaultSessionProvider.future);
+        await container.read(vaultHomeControllerProvider.future);
 
-      final settingsNotifier = container.read(
-        settingsBackupControllerProvider.notifier,
-      );
-      final (saved, exportErr) = await settingsNotifier.exportEncryptedBackup(
-        confirmMasterPassword: 'correct-horse-battery',
-      );
-      expect(saved, isTrue);
-      expect(exportErr, isNull);
-      expect(
-        security.lastExportedFileName,
-        matches(RegExp(r'^sahayak-backup-\d{8}-\d{4}\.sahayak$')),
-      );
+        final settingsNotifier = container.read(
+          settingsBackupControllerProvider.notifier,
+        );
+        final (saved, exportErr) = await settingsNotifier.exportEncryptedBackup(
+          confirmMasterPassword: 'correct-horse-battery',
+        );
+        expect(saved, isTrue);
+        expect(exportErr, isNull);
+        expect(
+          security.lastExportedFileName,
+          matches(RegExp(r'^sahayak-backup-\d{8}-\d{4}\.sahayak$')),
+        );
 
-      // Merge restore adds incoming account.
-      final (mergedStatus, mergeErr) = await settingsNotifier.executeRestore(
-        backupBytes: Uint8List.fromList([1, 2, 3]),
-        backupPassword: 'correct-horse-battery',
-        mode: VaultRestoreMode.merge,
-        confirmReplace: false,
-        conflictResolutions: const [],
-      );
-      expect(mergeErr, isNull);
-      expect(mergedStatus?.accountCount, 1);
+        // Merge restore adds incoming account.
+        final (mergedStatus, mergeErr) = await settingsNotifier.executeRestore(
+          backupBytes: Uint8List.fromList([1, 2, 3]),
+          backupPassword: 'correct-horse-battery',
+          mode: VaultRestoreMode.merge,
+          confirmReplace: false,
+          conflictResolutions: const [],
+        );
+        expect(mergeErr, isNull);
+        expect(mergedStatus?.accountCount, 1);
 
-      // Replace restore cleans up the stale biometric alias from the replaced vault.
-      final (replacedStatus, replaceErr) = await settingsNotifier
-          .executeRestore(
-            backupBytes: Uint8List.fromList([1, 2, 3]),
-            backupPassword: 'correct-horse-battery',
-            mode: VaultRestoreMode.replace,
-            confirmReplace: true,
-            conflictResolutions: const [],
-          );
-      expect(replaceErr, isNull);
-      expect(replacedStatus?.accountCount, 1);
-      expect(security.cleanedAliases, contains('sahayak_bio_v1_old_vault'));
-    });
+        // Replace restore cleans up the stale biometric alias from the replaced vault.
+        final (replacedStatus, replaceErr) = await settingsNotifier
+            .executeRestore(
+              backupBytes: Uint8List.fromList([1, 2, 3]),
+              backupPassword: 'correct-horse-battery',
+              mode: VaultRestoreMode.replace,
+              confirmReplace: true,
+              conflictResolutions: const [],
+            );
+        expect(replaceErr, isNull);
+        expect(replacedStatus?.accountCount, 1);
+        expect(security.cleanedAliases, contains('sahayak_bio_v1_old_vault'));
+      },
+    );
 
-    test('AccountEditorController validates Base32 live and decodes QR image via Photo Picker', () async {
-      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
-      final security = FakeAndroidSecurityChannel()
-        ..nextQrImageBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
-      final decoder = FakeQrImageDecoder(
-        decodedText: 'otpauth://totp/GitHub:bitdevcode?secret=JBSWY3DPEHPK3PXP',
-      );
-      final container = await createContainer(
-        bridge: bridge,
-        security: security,
-        qrDecoder: decoder,
-      );
-      addTearDown(container.dispose);
+    test(
+      'AccountEditorController validates Base32 live and decodes QR image via Photo Picker',
+      () async {
+        final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+        final security = FakeAndroidSecurityChannel()
+          ..nextQrImageBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+        final decoder = FakeQrImageDecoder(
+          decodedText:
+              'otpauth://totp/GitHub:bitdevcode?secret=JBSWY3DPEHPK3PXP',
+        );
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+          qrDecoder: decoder,
+        );
+        addTearDown(container.dispose);
 
-      await container.read(vaultSessionProvider.future);
-      await container.read(vaultHomeControllerProvider.future);
+        await container.read(vaultSessionProvider.future);
+        await container.read(vaultHomeControllerProvider.future);
 
-      final editor = container.read(accountEditorControllerProvider.notifier);
-      expect(editor.validateBase32Live('BAD!'), isFalse);
-      expect(editor.validateBase32Live('JBSWY3DPEHPK3PXP'), isTrue);
+        final editor = container.read(accountEditorControllerProvider.notifier);
+        expect(editor.validateBase32Live('BAD!'), isFalse);
+        expect(editor.validateBase32Live('JBSWY3DPEHPK3PXP'), isTrue);
 
-      final uri = await editor.pickAndDecodeQrImage();
-      expect(uri, isNotNull);
-      expect(
-        container.read(accountEditorControllerProvider).scannedPreview?.issuer,
-        'GitHub',
-      );
+        final uri = await editor.pickAndDecodeQrImage();
+        expect(uri, isNotNull);
+        expect(
+          container
+              .read(accountEditorControllerProvider)
+              .scannedPreview
+              ?.issuer,
+          'GitHub',
+        );
 
-      final saved = await editor.saveFromUri(uri!);
-      expect(saved?.issuer, 'GitHub');
-      expect(bridge.accounts.length, 1);
-    });
+        final saved = await editor.saveFromUri(uri!);
+        expect(saved?.issuer, 'GitHub');
+        expect(bridge.accounts.length, 1);
+      },
+    );
   });
 }

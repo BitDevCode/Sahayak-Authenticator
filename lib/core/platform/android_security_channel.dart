@@ -147,16 +147,14 @@ final class MethodChannelAndroidSecurity implements AndroidSecurityChannel {
     required String negativeButtonText,
   }) async {
     try {
-      final response = await _channel.invokeMapMethod<String, Object?>(
-        'enableBiometricUnlock',
-        {
-          'vaultPath': vaultPath,
-          'nowUnixS': nowUnixS,
-          'promptTitle': promptTitle,
-          'promptSubtitle': promptSubtitle,
-          'negativeButtonText': negativeButtonText,
-        },
-      );
+      final response = await _channel
+          .invokeMapMethod<String, Object?>('enableBiometricUnlock', {
+            'vaultPath': vaultPath,
+            'nowUnixS': nowUnixS,
+            'promptTitle': promptTitle,
+            'promptSubtitle': promptSubtitle,
+            'negativeButtonText': negativeButtonText,
+          });
       return BiometricOutcome(
         status: BiometricOutcomeStatus.success,
         securityLevel: response?['securityLevel'] as String?,
