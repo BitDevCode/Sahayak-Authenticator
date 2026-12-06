@@ -1,0 +1,284 @@
+name: Android Release APK & F-Droid Purity Audit
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+    paths:
+      - "rust/**"
+      - "lib/**"
+      - "android/**"
+      - "pubspec.*"
+      - ".github/workflows/android-fdroid-audit.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+      - "lib/**"
+      - "android/**"
+      - "pubspec.*"
+      - ".github/workflows/android-fdroid-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-fdroid-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-audit-release-apk:
+    name: Build Split Release APKs & Run F-Droid Purity Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Rust stable (>= 1.85) with Android ABI targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install cargo-ndk and flutter_rust_bridge_codegen (2.13.0)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk,flutter_rust_bridge_codegen@2.13.0
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Gradle 9.5.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.5.0
+
+      - name: Resolve Android NDK 28.2.13676358
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          NDK_VERSION="28.2.13676358"
+          NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
+          if [ ! -d "$NDK_DIR" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SDKMANAGER" ]; then
+              SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+            fi
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "ndk;$NDK_VERSION"
+          fi
+          if [ ! -d "$NDK_DIR" ]; then
+            echo "ERROR: Android NDK $NDK_VERSION not found at $NDK_DIR"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Resolved NDK: $NDK_DIR"
+
+      - name: Compile Rust sahayak-bridge for arm64-v8a, armeabi-v7a, and x86_64
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo ndk \
+            -p 26 \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o ../android/app/src/main/jniLibs \
+            build --release -p sahayak-bridge
+          ls -lh ../android/app/src/main/jniLibs/*/libsahayak_bridge.so
+
+      - name: Fetch Flutter dependencies, generate FRB bindings & ARB l10n
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter_rust_bridge_codegen generate
+          flutter gen-l10n
+
+      - name: Ensure Android Gradle Wrapper (9.5.0)
+        working-directory: android
+        run: |
+          set -euo pipefail
+          if [ ! -x ./gradlew ]; then
+            gradle wrapper --gradle-version 9.5.0
+          fi
+
+      - name: Build release split APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Strict aapt2 & DEX F-Droid Purity Gate
+        run: |
+          set -euo pipefail
+
+          BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT2="$BUILD_TOOLS_DIR/aapt2"
+          DEXDUMP="$BUILD_TOOLS_DIR/dexdump"
+
+          if [ ! -x "$AAPT2" ] || [ ! -x "$DEXDUMP" ]; then
+            echo "ERROR: aapt2 or dexdump missing in $BUILD_TOOLS_DIR"
+            exit 1
+          fi
+
+          APK_DIR="build/app/outputs/flutter-apk"
+          shopt -s nullglob
+          APKS=("$APK_DIR"/app-*-release*.apk)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "ERROR: No release APKs found under $APK_DIR"
+            ls -la "$APK_DIR" || true
+            exit 1
+          fi
+
+          REPORT_FILE="$APK_DIR/fdroid-purity-audit-report.txt"
+          {
+            echo "Sahayak F-Droid Binary & Manifest Purity Audit"
+            echo "=============================================="
+            echo "Build tools: $BUILD_TOOLS_DIR"
+            echo ""
+          } > "$REPORT_FILE"
+
+          ALLOWED_PERMISSIONS=(
+            "android.permission.CAMERA"
+            "android.permission.USE_BIOMETRIC"
+            "android.permission.USE_FINGERPRINT"
+            "io.github.bitdevcode.sahayak.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+          )
+
+          FORBIDDEN_PERMISSIONS=(
+            "android.permission.INTERNET"
+            "android.permission.ACCESS_NETWORK_STATE"
+            "android.permission.RECORD_AUDIO"
+            "android.permission.READ_EXTERNAL_STORAGE"
+            "android.permission.WRITE_EXTERNAL_STORAGE"
+            "android.permission.READ_MEDIA_IMAGES"
+            "com.google.android.gms.permission.AD_ID"
+          )
+
+          FORBIDDEN_DEX_PREFIXES=(
+            "Lcom/google/android/gms/"
+            "Lcom/google/firebase/"
+            "Lcom/google/mlkit/"
+            "Lcom/facebook/"
+            "Lio/sentry/"
+            "Lcom/mixpanel/"
+          )
+
+          for apk in "${APKS[@]}"; do
+            apk_name="$(basename "$apk")"
+            echo "=== Auditing $apk_name ==="
+
+            # 1. Permission allowlist and explicit denylist audit.
+            perm_dump="$("$AAPT2" dump permissions "$apk")"
+            uses_perms="$(echo "$perm_dump" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | sort -u)"
+
+            for forbidden in "${FORBIDDEN_PERMISSIONS[@]}"; do
+              if echo "$uses_perms" | grep -Fxq "$forbidden"; then
+                echo "FAIL: Forbidden permission '$forbidden' found in $apk_name"
+                exit 1
+              fi
+            done
+
+            while IFS= read -r perm; do
+              [ -z "$perm" ] && continue
+              allowed=false
+              for ok_perm in "${ALLOWED_PERMISSIONS[@]}"; do
+                if [ "$perm" = "$ok_perm" ]; then
+                  allowed=true
+                  break
+                fi
+              done
+              if [ "$allowed" = false ]; then
+                echo "FAIL: Unexpected permission '$perm' outside strict allowlist in $apk_name"
+                exit 1
+              fi
+            done <<< "$uses_perms"
+
+            # 2. minSdkVersion == 26 and android:allowBackup == false verification.
+            badging="$("$AAPT2" dump badging "$apk")"
+            if ! echo "$badging" | grep -Fq "sdkVersion:'26'"; then
+              echo "FAIL: Expected minSdkVersion 26 in $apk_name"
+              echo "$badging" | grep -E "sdkVersion|targetSdkVersion" || true
+              exit 1
+            fi
+
+            manifest_tree="$("$AAPT2" dump xmltree "$apk" --file AndroidManifest.xml)"
+            if ! echo "$manifest_tree" | grep -Eq "android:allowBackup\(0x01010280\)=false|android:allowBackup\(0x01010280\)=\(type 0x12\)0x0"; then
+              echo "FAIL: Expected android:allowBackup=false in $apk_name"
+              echo "$manifest_tree" | grep -i "allowBackup" || true
+              exit 1
+            fi
+
+            # 3. Verify native libsahayak_bridge.so is packaged under lib/<abi>/.
+            so_entries="$(unzip -l "$apk" | grep -E "lib/[^/]+/libsahayak_bridge\.so$" || true)"
+            if [ -z "$so_entries" ]; then
+              echo "FAIL: libsahayak_bridge.so missing from $apk_name"
+              exit 1
+            fi
+
+            # 4. DEX scan: verify zero proprietary SDK class descriptors.
+            tmp_dex_dir="$(mktemp -d)"
+            unzip -q -j "$apk" "classes*.dex" -d "$tmp_dex_dir"
+            dex_classes_file="$tmp_dex_dir/descriptors.txt"
+            : > "$dex_classes_file"
+            for dex_file in "$tmp_dex_dir"/classes*.dex; do
+              "$DEXDUMP" "$dex_file" | grep "Class descriptor" >> "$dex_classes_file"
+            done
+
+            for prefix in "${FORBIDDEN_DEX_PREFIXES[@]}"; do
+              if grep -Fq "$prefix" "$dex_classes_file"; then
+                echo "FAIL: Forbidden proprietary DEX class matching '$prefix' found in $apk_name"
+                grep -F "$prefix" "$dex_classes_file" | head -n 10
+                rm -rf "$tmp_dex_dir"
+                exit 1
+              fi
+            done
+
+            dex_class_count="$(wc -l < "$dex_classes_file" | tr -d ' ')"
+            rm -rf "$tmp_dex_dir"
+
+            {
+              echo "APK: $apk_name"
+              echo "  minSdkVersion: 26 (VERIFIED)"
+              echo "  android:allowBackup: false (VERIFIED)"
+              echo "  Permissions:"
+              echo "$uses_perms" | sed 's/^/    - /'
+              echo "  Native Rust Library:"
+              echo "$so_entries" | sed 's/^/    /'
+              echo "  DEX Scan: $dex_class_count classes audited, 0 proprietary SDK descriptors (VERIFIED)"
+              echo ""
+            } >> "$REPORT_FILE"
+          done
+
+          cat "$REPORT_FILE"
+
+      - name: Generate SHA256SUMS for release APKs
+        working-directory: build/app/outputs/flutter-apk
+        run: |
+          set -euo pipefail
+          sha256sum app-*-release*.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload release APKs, SHA256SUMS & purity audit report
+        uses: actions/upload-artifact@v7
+        with:
+          name: sahayak-release-apks-and-audit
+          path: |
+            build/app/outputs/flutter-apk/app-*-release*.apk
+            build/app/outputs/flutter-apk/SHA256SUMS.txt
+            build/app/outputs/flutter-apk/fdroid-purity-audit-report.txt
+          if-no-files-found: error

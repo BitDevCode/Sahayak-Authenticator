@@ -16,3 +16,8 @@
 local.properties
 .env
 debug.keystore
+android/key.properties
+*.jks
+*.keystore
+.dart_tool/
+android/app/src/main/jniLibs/

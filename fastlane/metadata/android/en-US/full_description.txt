@@ -1,0 +1,15 @@
+Sahayak is an open-source (GPL-3.0), offline-first, zero-knowledge two-factor authentication (2FA) app for Android built with a pure Rust cryptographic engine and Material Design 3 interface.
+
+Security & Cryptography
+- Pure Rust cryptographic core (forbidding unsafe code) using audited RustCrypto primitives.
+- Vaults encrypted at rest in a versioned .sahayak binary envelope with XChaCha20-Poly1305 AEAD, Argon2id (64 MiB, 3 iterations, 1 lane), and HKDF-SHA256 key separation.
+- Optional hardware-backed Android Keystore biometric unlock (StrongBox with automatic TEE fallback), invalidated automatically if OS biometrics change.
+- Persistent 5-attempt exponential backoff authenticated with Android Keystore HmacSHA256 and monotonic boot-aware clocks.
+- Strict offline privacy: zero INTERNET permission, zero Google Play Services, zero Firebase, zero Google ML Kit, zero telemetry, and FLAG_SECURE screenshot protection.
+- Automatic vault lock and memory zeroization on backgrounding, plus 30-second hash-guarded sensitive clipboard auto-clear.
+
+Everyday Features
+- Standards-compliant RFC 6238 (TOTP) and RFC 4226 (HOTP) supporting SHA-1, SHA-256, SHA-512, 6 to 8 digits, custom intervals, and Year 2038+ timestamps.
+- Live offline QR camera scanning (zxing-cpp), zero-permission Android System Photo Picker QR image import, and manual RFC 4648 Base32 entry.
+- Portable encrypted .sahayak backup export and Merge/Replace restore via Android Storage Access Framework (SAF).
+- Light, Dark, AMOLED True-Black, and Android 12+ Material You Dynamic Color themes, tap-to-reveal privacy mask, search, tags, and pinned accounts.

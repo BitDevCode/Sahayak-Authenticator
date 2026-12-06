@@ -3,7 +3,7 @@
 - **Project**: Sahayak (`.sahayak`)
 - **Android Package ID**: `io.github.bitdevcode.sahayak`
 - **Repository**: `https://github.com/bitdevcode/Sahayak-Authenticator`
-- **License**: GNU GPL-3.0 (100% F-Droid-Pure FOSS)
+- **License**: GNU GPL-3.0-only (100% F-Droid-Pure FOSS)
 
 ---
 
@@ -44,19 +44,24 @@
 
 ---
 
-## Slice 3 — 5-Screen Material 3 Flutter UI, Riverpod, `flutter_zxing`, SAF & l10n — IN PROGRESS
+## Slice 3 — 5-Screen Material 3 Flutter UI, Riverpod 3, `flutter_zxing`, SAF & l10n — COMPLETE
 
-- [x] Configure `pubspec.yaml` (`flutter_riverpod ^3.5.0`, `go_router ^18.1.5`, `flutter_rust_bridge ^2.13.0`, `flutter_zxing ^4.0.0`, `dynamic_color`, `intl`), `l10n.yaml`, `analysis_options.yaml`, `flutter_rust_bridge.yaml`, and ARB `app_en.arb` (zero raw UI strings).
+- [x] Configure `pubspec.yaml` (`flutter_riverpod ^3.5.0`, `go_router ^18.1.5`, `flutter_rust_bridge ^2.13.0`, `flutter_zxing ^4.0.0`, `dynamic_color ^1.7.0`, `intl ^0.20.0`, `shared_preferences ^2.5.0`, `path_provider ^2.1.5`), `l10n.yaml`, `analysis_options.yaml`, `flutter_rust_bridge.yaml`, and ARB `app_en.arb` (zero raw UI strings).
+- [x] Upgrade Android Gradle build stack for Flutter `3.50.2` (`AGP 9.3.1`, `Kotlin 2.4.20`, `Gradle 9.5.0`, `compileSdk 36`, `ndkVersion 28.2.13676358`, `minSdk 26`, XML adaptive icon resources).
 - [x] Implement Material 3 theme system (Light, Dark, AMOLED True-Black, Material You Dynamic Color, 60-30-10 tokens, 4px grid, tabular monospace OTP style) and adaptive phone-to-tablet/desktop shell.
-- [x] Build all 5 MVP screens with Riverpod 3 `AsyncNotifier`/`Notifier` (`retry: (_, _) => null` on root `ProviderScope` & auth providers) and lifecycle auto-lock observer.
-- [x] Write Riverpod unit tests and Flutter widget tests (Setup, Unlock/Lockout, Copy, Add Account, 200% font scale) plus `.github/workflows/flutter-ci.yml`.
-- [ ] **Verification Gate 3**: `flutter analyze --fatal-infos`, `flutter test`, and Android Kotlin JVM unit tests green on GitHub Actions.
+- [x] Build all 5 MVP screens with explicit Riverpod 3 `AsyncNotifier`/`Notifier` (`retry: (_, _) => null` on root `ProviderScope` & auth providers) and `VaultLifecycleObserver` auto-lock.
+- [x] Write Riverpod unit tests and Flutter widget tests (Setup, Unlock/Lockout, Copy, Add Account, 200% font scale) plus `.github/workflows/flutter-ci.yml` and `.github/workflows/auto-format.yml`.
+- [x] **Verification Gate 3 (100% Green on GitHub Actions)**:
+  - `rust-ci.yml`: Workspace Clippy, Android JNI cross-check, tests, `cargo audit`, `cargo fmt` (all passed)
+  - `flutter-ci.yml` (`flutter-verify`): FRB codegen, ARB l10n, `flutter analyze --fatal-infos` (0 issues), `flutter test` (12/12 passed), `dart format` (0 diffs)
+  - `flutter-ci.yml` (`android-kotlin-tests`): `./gradlew :app:testDebugUnitTest` (all passed)
 
 ---
 
-## Slice 4 — F-Droid Purity Audit, Android Hardening, CI & `v1.0.0` Release — PENDING
+## Slice 4 — Reproducible Release APK, Automated F-Droid Purity Audit, Final Docs & `v1.0.0` Readiness — IMPLEMENTED (AWAITING GATE 4 CI)
 
-- [ ] Finalize remaining 7-Document Standard files (`PRD.md`, `Design-System.md`, `Architecture.md`, `Agents.md`, `rules.md`) plus root `CRYPTOGRAPHY.md`, `SECURITY.md`, and `LICENSE`.
-- [ ] Add `flutter-ci.yml` and `android-fdroid-audit.yml` (`aapt2 dump permissions` zero-`INTERNET` / zero-storage check + DEX zero-GMS check).
-- [ ] Prepare F-Droid metadata (`fastlane/metadata/android/en-US/`) and tag `v1.0.0`.
-- [ ] **Verification Gate 4**: All CI gates and F-Droid purity checks green.
+- [x] Configure F-Droid-friendly conditional release signing in `android/app/build.gradle.kts` (`SAHAYAK_KEYSTORE_*` env vars or `android/key.properties`, unsigned fallback for F-Droid source builds) and harden `proguard-rules.pro` for R8 preservation of JNI & `flutter_rust_bridge` native symbols.
+- [x] Add `.github/workflows/android-fdroid-audit.yml` building 3-ABI `cargo-ndk` libraries (`arm64-v8a`, `armeabi-v7a`, `x86_64`), split release APKs, strict `aapt2` permission allowlist / `minSdk == 26` / `allowBackup == false` checks, `dexdump` zero-proprietary-SDK verification, `SHA256SUMS.txt`, and `actions/upload-artifact@v7`.
+- [x] Complete root legal & security documentation (`LICENSE` GPL-3.0, `CRYPTOGRAPHY.md`, `SECURITY.md`, updated `README.md`) and full 7-Document Standard (`docs/PRD.md`, `docs/Design-System.md`, `docs/Architecture.md`, `docs/Agents.md`, `docs/rules.md`, `docs/task.md`, `docs/memory.md`).
+- [x] Create F-Droid Fastlane metadata (`fastlane/metadata/android/en-US/`) and reproducible F-Droid build recipe (`fdroid/io.github.bitdevcode.sahayak.yml`).
+- [ ] **Verification Gate 4**: `rust-ci.yml`, `flutter-ci.yml`, and `android-fdroid-audit.yml` all green on GitHub Actions prior to tagging `v1.0.0`.

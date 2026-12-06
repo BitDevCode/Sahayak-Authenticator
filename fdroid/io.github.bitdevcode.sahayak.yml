@@ -1,0 +1,49 @@
+Categories:
+  - Security
+License: GPL-3.0-only
+AuthorName: bitdevcode
+WebSite: https://github.com/bitdevcode/Sahayak-Authenticator
+SourceCode: https://github.com/bitdevcode/Sahayak-Authenticator
+IssueTracker: https://github.com/bitdevcode/Sahayak-Authenticator/issues
+Changelog: https://github.com/bitdevcode/Sahayak-Authenticator/releases
+
+AutoName: Sahayak
+
+RepoType: git
+Repo: https://github.com/bitdevcode/Sahayak-Authenticator.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: android
+    output: ../build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    srclibs:
+      - flutter@3.50.2
+    ndk: 28.2.13676358
+    prebuild:
+      - export PUB_CACHE="$PWD/.pub-cache"
+      - export CARGO_HOME="$PWD/.cargo"
+      - export RUSTUP_HOME="$PWD/.rustup"
+      - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.85.0 --profile minimal
+      - export PATH="$CARGO_HOME/bin:$$flutter$$/bin:$PATH"
+      - rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - cargo install --locked cargo-ndk
+      - cargo install --locked flutter_rust_bridge_codegen --version 2.13.0
+      - cd ../rust
+      - ANDROID_NDK_HOME="$$NDK$$" cargo ndk -p 26 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release -p sahayak-bridge
+      - cd ..
+      - flutter config --no-analytics
+      - flutter pub get
+      - flutter_rust_bridge_codegen generate
+      - flutter gen-l10n
+    build:
+      - export PUB_CACHE="$PWD/.pub-cache"
+      - export PATH="$$flutter$$/bin:$PATH"
+      - cd ..
+      - flutter build apk --release --split-per-abi
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1

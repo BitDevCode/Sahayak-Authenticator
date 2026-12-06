@@ -7,8 +7,10 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
 ## Milestone Status
 
 - **Phase 1 Blueprint**: Complete & Approved.
-- **Slice 1 (`rust/core/` — `sahayak-core`)**: **Complete** — Verification Gate 1 is 100% green on GitHub Actions (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets -- --nocapture`, and `cargo audit`).
-- **Slice 2 (`rust/bridge/` + Android Kotlin Security Bridge)**: Active implementation.
+- **Slice 1 (`rust/core/` — `sahayak-core`)**: **Complete** — Verification Gate 1 is 100% green on GitHub Actions (`cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo audit`).
+- **Slice 2 (`rust/bridge/` + Android Kotlin Security Bridge)**: **Complete** — Verification Gate 2 is 100% green on GitHub Actions (workspace Rust checks + `aarch64-linux-android` NDK JNI cross-check).
+- **Slice 3 (5-Screen Material 3 Flutter UI, Riverpod 3, `flutter_zxing`, SAF & l10n)**: **Complete** — Verification Gate 3 is 100% green across `rust-ci.yml`, `flutter-ci.yml` (`flutter-verify` + `:app:testDebugUnitTest`).
+- **Slice 4 (Reproducible Release APK, F-Droid Purity Audit, Final Docs & `v1.0.0` Readiness)**: **Implemented** — Pending Verification Gate 4 CI run (`android-fdroid-audit.yml`).
 
 ---
 
@@ -86,9 +88,17 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
   - **Verification Gate 2**: Passed 100% on GitHub Actions across `cargo clippy --workspace`, `aarch64-linux-android` JNI cross-check, `cargo test --workspace`, `cargo audit`, and `cargo fmt --all -- --check`.
 
 ### ADR-010: Slice 3 Zero-`build_runner` Flutter Architecture & Structured FRB Error DTO
-- **Status**: Locked & Implemented (Slice 3)
+- **Status**: Verified Green (Verification Gate 3 Passed on GitHub Actions)
 - **Decision**:
   - **Zero `build_runner` / `freezed` Drift**: Use explicit Riverpod 3 `Notifier` / `AsyncNotifier` + `NotifierProvider` / `AsyncNotifierProvider` (`flutter_riverpod ^3.5.0`) with `retry: (retryCount, error) => null` at both the root `ProviderScope` and auth providers, and guard all post-`await` `ref` interactions with `if (!ref.mounted) return;`.
   - **Structured FFI Error Mapping (`BridgeErrorDto`)**: `sahayak-bridge` translates `sahayak_core::VaultError` into a plain `BridgeErrorDto` struct + fieldless `BridgeErrorKind` enum so `flutter_rust_bridge_codegen` generates 100% pure Dart classes with zero `freezed` or `build_runner` dependencies, mapped exhaustively into Dart's sealed `AppFailure` hierarchy.
   - **CameraX Manifest Hardening**: Explicitly strip `RECORD_AUDIO` and `WRITE_EXTERNAL_STORAGE` (in addition to `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_EXTERNAL_STORAGE`, and `READ_MEDIA_IMAGES`) via `tools:node="remove"` in `android/app/src/main/AndroidManifest.xml` so `flutter_zxing` CameraX transitive permissions never leak into the merged APK manifest.
+  - **Verification Gate 3**: Passed 100% on GitHub Actions across `rust-ci.yml`, `flutter-ci.yml` (`flutter-verify` with 0 analyzer infos, 12/12 tests, clean `dart format`), and `:app:testDebugUnitTest`.
+
+### ADR-011: Slice 4 Conditional Release Signing & Automated F-Droid Binary Purity Gate
+- **Status**: Locked & Implemented (Slice 4)
+- **Decision**:
+  - **Conditional Release Signing**: `android/app/build.gradle.kts` reads signing credentials exclusively from environment variables (`SAHAYAK_KEYSTORE_PATH`, `SAHAYAK_KEYSTORE_PASSWORD`, `SAHAYAK_KEY_ALIAS`, `SAHAYAK_KEY_PASSWORD`) or untracked `android/key.properties`. When absent, `release` remains unsigned so F-Droid build servers compile cleanly from source with zero proprietary signing stubs.
+  - **Split-Per-ABI Guard**: `defaultConfig.ndk.abiFilters` is skipped when `-Psplit-per-abi` is passed by Flutter so AGP `splits.abi` builds all three ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) cleanly without configuration conflict.
+  - **Automated Binary Purity Gate (`.github/workflows/android-fdroid-audit.yml`)**: Every release APK build verifies `aapt2` permission allowlist/denylist, `minSdkVersion == 26`, `android:allowBackup == false`, `libsahayak_bridge.so` presence per ABI, and `dexdump` zero-proprietary-SDK class descriptors (`gms`, `firebase`, `mlkit`, `facebook`, `sentry`, `mixpanel`), emitting `SHA256SUMS.txt`.
 

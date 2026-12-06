@@ -1,0 +1,7 @@
+Initial v1.0.0 release of Sahayak:
+- Pure Rust zero-knowledge .sahayak vault (Argon2id + HKDF-SHA256 + XChaCha20-Poly1305)
+- RFC 6238 TOTP & RFC 4226 HOTP (SHA-1/256/512, 6-8 digits, Year 2038+ safe)
+- Hardware-backed Android Keystore biometric unlock with StrongBox/TEE fallback
+- Offline QR camera scanning (zxing-cpp), System Photo Picker QR import, and manual Base32 entry
+- Encrypted SAF backup export with Merge/Replace conflict resolution
+- Material 3 Light, Dark, AMOLED True-Black, and Dynamic Color themes

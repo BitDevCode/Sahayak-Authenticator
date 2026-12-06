@@ -1,0 +1,1 @@
+Offline-first, zero-knowledge, F-Droid-pure 2FA/TOTP/HOTP vault in Rust.
