@@ -1,0 +1,6 @@
+{
+  "name": "Sahayak",
+  "description": "Open-source, offline-first, zero-knowledge 2FA/TOTP/HOTP authenticator built in Rust and Flutter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

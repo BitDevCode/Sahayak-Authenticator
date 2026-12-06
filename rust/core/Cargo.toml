@@ -1,0 +1,37 @@
+[package]
+name = "sahayak-core"
+description = "Pure Rust zero-knowledge vault encryption, RFC 4226/6238 OTP engine, otpauth:// parser, and backoff/merge logic for Sahayak."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "sahayak_core"
+crate-type = ["rlib"]
+
+[dependencies]
+# Coherent stable RustCrypto generation (digest 0.10 / aead 0.5 / rand_core 0.6)
+argon2 = "^0.5.3"
+chacha20poly1305 = { version = "^0.10.1", default-features = false, features = ["alloc", "std"] }
+hkdf = "^0.12.4"
+hmac = "^0.12.1"
+sha1 = "^0.10.6"
+sha2 = "^0.10.9"
+getrandom = "^0.2.15"
+zeroize = { version = "^1.8.1", features = ["derive", "alloc"] }
+subtle = "^2.6.1"
+
+# Strict RFC 4648 Base32/Base64, URI parsing, serialization, IDs, and typed errors
+data-encoding = "^2.6.0"
+serde = { version = "^1.0.219", features = ["derive"] }
+serde_json = "^1.0.140"
+thiserror = "^2.0.12"
+url = "^2.5.4"
+uuid = { version = "^1.16.0", features = ["v4", "serde"] }
+
+[dev-dependencies]
+tempfile = "^3.19.1"
+
+[lints]
+workspace = true
