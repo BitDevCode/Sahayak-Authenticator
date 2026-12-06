@@ -187,8 +187,8 @@ cd android
 
 ```bash
 cd rust
-cargo ndk -p 26 -t arm64-v8a -t armeabi-v7a -t x86_64 \
-  -o ../android/app/src/main/jniLibs build --release -p sahayak-bridge
+cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 \
+  -o ../android/app/src/main/jniLibs build --release --package sahayak-bridge
 cd ..
 flutter pub get
 flutter_rust_bridge_codegen generate
