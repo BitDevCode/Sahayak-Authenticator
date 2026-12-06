@@ -66,25 +66,35 @@ impl Argon2Params {
         }
         if !(MIN_ALLOWED_MEMORY_KIB..=MAX_ALLOWED_MEMORY_KIB).contains(&self.memory_kib) {
             return Err(VaultError::MalformedEnvelope {
-                reason: format!("Argon2id memory_kib {} out of allowed bounds", self.memory_kib),
+                reason: format!(
+                    "Argon2id memory_kib {} out of allowed bounds",
+                    self.memory_kib
+                ),
             });
         }
         if !(MIN_ALLOWED_ITERATIONS..=MAX_ALLOWED_ITERATIONS).contains(&self.iterations) {
             return Err(VaultError::MalformedEnvelope {
-                reason: format!("Argon2id iterations {} out of allowed bounds", self.iterations),
+                reason: format!(
+                    "Argon2id iterations {} out of allowed bounds",
+                    self.iterations
+                ),
             });
         }
         if !(MIN_ALLOWED_PARALLELISM..=MAX_ALLOWED_PARALLELISM).contains(&self.parallelism) {
             return Err(VaultError::MalformedEnvelope {
-                reason: format!("Argon2id parallelism {} out of allowed bounds", self.parallelism),
+                reason: format!(
+                    "Argon2id parallelism {} out of allowed bounds",
+                    self.parallelism
+                ),
             });
         }
 
-        let salt_vec = BASE64
-            .decode(self.salt_b64.as_bytes())
-            .map_err(|_| VaultError::MalformedEnvelope {
-                reason: "invalid Base64 salt in password key slot".to_owned(),
-            })?;
+        let salt_vec =
+            BASE64
+                .decode(self.salt_b64.as_bytes())
+                .map_err(|_| VaultError::MalformedEnvelope {
+                    reason: "invalid Base64 salt in password key slot".to_owned(),
+                })?;
         let salt: [u8; SALT_LEN] =
             salt_vec
                 .try_into()

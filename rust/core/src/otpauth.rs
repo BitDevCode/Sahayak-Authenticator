@@ -190,11 +190,13 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
                 })?;
             }
             "digits" => {
-                let parsed_digits = value.trim().parse::<u8>().map_err(|_| {
-                    VaultError::InvalidOtpUri {
-                        reason: "digits parameter must be an integer".to_owned(),
-                    }
-                })?;
+                let parsed_digits =
+                    value
+                        .trim()
+                        .parse::<u8>()
+                        .map_err(|_| VaultError::InvalidOtpUri {
+                            reason: "digits parameter must be an integer".to_owned(),
+                        })?;
                 if !(MIN_OTP_DIGITS..=MAX_OTP_DIGITS).contains(&parsed_digits) {
                     return Err(VaultError::InvalidOtpUri {
                         reason: format!(
@@ -205,11 +207,13 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
                 digits = parsed_digits;
             }
             "period" => {
-                let parsed_period = value.trim().parse::<u32>().map_err(|_| {
-                    VaultError::InvalidOtpUri {
-                        reason: "period parameter must be a positive integer".to_owned(),
-                    }
-                })?;
+                let parsed_period =
+                    value
+                        .trim()
+                        .parse::<u32>()
+                        .map_err(|_| VaultError::InvalidOtpUri {
+                            reason: "period parameter must be a positive integer".to_owned(),
+                        })?;
                 if !(MIN_TOTP_PERIOD_SECONDS..=MAX_TOTP_PERIOD_SECONDS).contains(&parsed_period) {
                     return Err(VaultError::InvalidOtpUri {
                         reason: format!(
@@ -220,12 +224,14 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
                 period = parsed_period;
             }
             "counter" => {
-                let parsed_counter = value.trim().parse::<u64>().map_err(|_| {
-                    VaultError::InvalidOtpUri {
-                        reason: "counter parameter must be a non-negative 64-bit integer"
-                            .to_owned(),
-                    }
-                })?;
+                let parsed_counter =
+                    value
+                        .trim()
+                        .parse::<u64>()
+                        .map_err(|_| VaultError::InvalidOtpUri {
+                            reason: "counter parameter must be a non-negative 64-bit integer"
+                                .to_owned(),
+                        })?;
                 counter = Some(parsed_counter);
             }
             _ => {
@@ -286,16 +292,20 @@ fn percent_decode_utf8(input: &str) -> Result<String, VaultError> {
 
     while i < bytes.len() {
         if bytes[i] == b'%' {
-            let hi = bytes.get(i + 1).copied().and_then(hex_nibble).ok_or_else(|| {
-                VaultError::InvalidOtpUri {
+            let hi = bytes
+                .get(i + 1)
+                .copied()
+                .and_then(hex_nibble)
+                .ok_or_else(|| VaultError::InvalidOtpUri {
                     reason: "invalid percent-encoding in URI label".to_owned(),
-                }
-            })?;
-            let lo = bytes.get(i + 2).copied().and_then(hex_nibble).ok_or_else(|| {
-                VaultError::InvalidOtpUri {
+                })?;
+            let lo = bytes
+                .get(i + 2)
+                .copied()
+                .and_then(hex_nibble)
+                .ok_or_else(|| VaultError::InvalidOtpUri {
                     reason: "invalid percent-encoding in URI label".to_owned(),
-                }
-            })?;
+                })?;
             out.push((hi << 4) | lo);
             i += 3;
         } else {

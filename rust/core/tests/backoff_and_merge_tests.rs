@@ -37,7 +37,8 @@ fn backoff_escalation_clock_rollback_reboot_and_tamper_detection() -> TestResult
 
     // Attempts 1..=4 -> no lockout yet.
     for attempt in 1..=4 {
-        let res = svc.unlock_vault_with_password(&vault_path, &backoff_path, "wrong-pw", &integrity);
+        let res =
+            svc.unlock_vault_with_password(&vault_path, &backoff_path, "wrong-pw", &integrity);
         assert!(matches!(
             res,
             Err(VaultError::AuthenticationFailed {
@@ -275,7 +276,10 @@ fn backup_merge_conflict_resolution_and_replace_sentinel_initialization() -> Tes
         &[
             (acc_keep_local.id, ConflictResolutionChoice::KeepLocal),
             (acc_use_incoming.id, ConflictResolutionChoice::UseIncoming),
-            (acc_keep_both.id, ConflictResolutionChoice::KeepBothAsNewCopy),
+            (
+                acc_keep_both.id,
+                ConflictResolutionChoice::KeepBothAsNewCopy,
+            ),
         ],
         1_765_000_300,
         &integrity_a,
@@ -284,14 +288,26 @@ fn backup_merge_conflict_resolution_and_replace_sentinel_initialization() -> Tes
     assert_eq!(merged_status.account_count, 5);
 
     let accounts = svc_a.list_accounts()?;
-    assert!(accounts.iter().any(|a| a.id == acc_keep_local.id && a.issuer == "Alpha"));
+    assert!(
+        accounts
+            .iter()
+            .any(|a| a.id == acc_keep_local.id && a.issuer == "Alpha")
+    );
     assert!(
         accounts
             .iter()
             .any(|a| a.id == acc_use_incoming.id && a.issuer == "Beta-From-Backup")
     );
-    assert!(accounts.iter().any(|a| a.id == acc_keep_both.id && a.issuer == "Gamma"));
-    assert!(accounts.iter().any(|a| a.id != acc_keep_both.id && a.issuer == "Gamma-From-Backup"));
+    assert!(
+        accounts
+            .iter()
+            .any(|a| a.id == acc_keep_both.id && a.issuer == "Gamma")
+    );
+    assert!(
+        accounts
+            .iter()
+            .any(|a| a.id != acc_keep_both.id && a.issuer == "Gamma-From-Backup")
+    );
     assert!(accounts.iter().any(|a| a.issuer == "Delta"));
 
     // Now test confirmed Replace with a completely different Vault C -> must register Vault C's

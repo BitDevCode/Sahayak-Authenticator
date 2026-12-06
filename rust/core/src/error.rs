@@ -14,7 +14,9 @@ pub enum VaultError {
     #[error("vault is currently locked")]
     VaultLocked,
 
-    #[error("authentication failed (attempt {failed_attempts}, lockout {lockout_remaining_seconds}s)")]
+    #[error(
+        "authentication failed (attempt {failed_attempts}, lockout {lockout_remaining_seconds}s)"
+    )]
     AuthenticationFailed {
         failed_attempts: u32,
         lockout_remaining_seconds: u64,

@@ -249,7 +249,9 @@ fn compute_remaining_lockout_seconds(state: &PersistedBackoffState, clock: Clock
             let diff = state
                 .locked_until_wall_epoch_s
                 .saturating_sub(clock.wall_epoch_s);
-            u64::try_from(diff).unwrap_or(tier_cooldown).min(tier_cooldown)
+            u64::try_from(diff)
+                .unwrap_or(tier_cooldown)
+                .min(tier_cooldown)
         } else {
             0
         };

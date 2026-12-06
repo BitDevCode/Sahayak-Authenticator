@@ -55,7 +55,13 @@ fn single_byte_tamper_across_every_envelope_region_is_detected() -> TestResult {
     let password = "tamper-test-strong-password";
 
     let mut svc = VaultService::new();
-    svc.create_vault(&vault_path, &backoff_path, password, 1_765_000_000, &integrity)?;
+    svc.create_vault(
+        &vault_path,
+        &backoff_path,
+        password,
+        1_765_000_000,
+        &integrity,
+    )?;
     svc.add_account_from_uri(
         &vault_path,
         "otpauth://totp/GitHub:alice@example.org?secret=JBSWY3DPEHPK3PXP",

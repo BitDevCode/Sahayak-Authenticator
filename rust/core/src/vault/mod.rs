@@ -181,12 +181,13 @@ impl VaultService {
             });
         }
 
-        let pw_slot = parsed
-            .header
-            .password_slot()
-            .ok_or_else(|| VaultError::MalformedEnvelope {
-                reason: "missing primary password key slot".to_owned(),
-            })?;
+        let pw_slot =
+            parsed
+                .header
+                .password_slot()
+                .ok_or_else(|| VaultError::MalformedEnvelope {
+                    reason: "missing primary password key slot".to_owned(),
+                })?;
 
         let Ok(dek) = unwrap_dek_with_password(&vault_id, pw_slot, master_password.as_bytes())
         else {
@@ -737,8 +738,7 @@ impl VaultService {
             integrity.register_vault_sentinel(&restored_id_str)?;
             reset_backoff_state(backoff_path, &restored_id_str, integrity)?;
 
-            let active =
-                u32::try_from(incoming_inner.active_account_count()).unwrap_or(u32::MAX);
+            let active = u32::try_from(incoming_inner.active_account_count()).unwrap_or(u32::MAX);
             self.session = Some(UnlockedVault {
                 vault_id: restored_id,
                 header: clean_header,
@@ -849,11 +849,11 @@ impl VaultService {
             });
         }
 
-        let verified = match unwrap_dek_with_password(&vault_id, &pw_slot, candidate_password.as_bytes())
-        {
-            Ok(unwrapped_dek) => ct_eq_bytes(unwrapped_dek.as_ref(), expected_dek.as_ref()),
-            Err(_) => false,
-        };
+        let verified =
+            match unwrap_dek_with_password(&vault_id, &pw_slot, candidate_password.as_bytes()) {
+                Ok(unwrapped_dek) => ct_eq_bytes(unwrapped_dek.as_ref(), expected_dek.as_ref()),
+                Err(_) => false,
+            };
 
         if !verified {
             let (failed_attempts, lockout_remaining_seconds) =
@@ -903,15 +903,19 @@ fn seal_inner_vault(
     dek: &[u8; KEY_LEN],
     inner: &InnerVaultV1,
 ) -> Result<Vec<u8>, VaultError> {
-    let inner_json = Zeroizing::new(serde_json::to_vec(inner).map_err(|err| {
-        VaultError::CryptoError {
-            message: format!("failed to serialize inner vault: {err}"),
-        }
-    })?);
+    let inner_json =
+        Zeroizing::new(
+            serde_json::to_vec(inner).map_err(|err| VaultError::CryptoError {
+                message: format!("failed to serialize inner vault: {err}"),
+            })?,
+        );
     seal_envelope(header, dek, &inner_json)
 }
 
-fn parse_inner_vault(plaintext: &[u8], expected_vault_id: Uuid) -> Result<InnerVaultV1, VaultError> {
+fn parse_inner_vault(
+    plaintext: &[u8],
+    expected_vault_id: Uuid,
+) -> Result<InnerVaultV1, VaultError> {
     let inner: InnerVaultV1 =
         serde_json::from_slice(plaintext).map_err(|_| VaultError::IntegrityCheckFailed)?;
     if inner.inner_schema_version != INNER_SCHEMA_VERSION_V1 || inner.vault_id != expected_vault_id
@@ -959,10 +963,7 @@ pub fn atomic_write_file(path: &Path, bytes: &[u8]) -> Result<(), VaultError> {
 }
 
 fn build_tmp_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("vault");
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("vault");
     let unique = Uuid::new_v4();
     let tmp_name = format!(".{file_name}.{unique}.tmp");
     match path.parent() {

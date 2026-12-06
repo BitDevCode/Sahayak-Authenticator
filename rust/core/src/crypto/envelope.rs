@@ -255,11 +255,10 @@ pub fn unwrap_dek_with_password(
         })?;
     let slot_aad = build_password_slot_aad(vault_id, &slot.slot_id, &slot.kdf);
     let dek_vec = decrypt_xchacha20_poly1305(&wrap_key, &wrap_nonce, &slot_aad, &wrapped_dek)?;
-    let dek_arr: [u8; KEY_LEN] =
-        dek_vec
-            .as_slice()
-            .try_into()
-            .map_err(|_| VaultError::IntegrityCheckFailed)?;
+    let dek_arr: [u8; KEY_LEN] = dek_vec
+        .as_slice()
+        .try_into()
+        .map_err(|_| VaultError::IntegrityCheckFailed)?;
     Ok(Zeroizing::new(dek_arr))
 }
 
@@ -338,11 +337,10 @@ pub fn unwrap_dek_with_biometric_secret(
         })?;
     let slot_aad = build_biometric_slot_aad(vault_id, &slot.slot_id, &slot.keystore);
     let dek_vec = decrypt_xchacha20_poly1305(&wrap_key, &wrap_nonce, &slot_aad, &wrapped_dek)?;
-    let dek_arr: [u8; KEY_LEN] =
-        dek_vec
-            .as_slice()
-            .try_into()
-            .map_err(|_| VaultError::IntegrityCheckFailed)?;
+    let dek_arr: [u8; KEY_LEN] = dek_vec
+        .as_slice()
+        .try_into()
+        .map_err(|_| VaultError::IntegrityCheckFailed)?;
     Ok(Zeroizing::new(dek_arr))
 }
 
@@ -448,16 +446,17 @@ pub fn parse_envelope(file_bytes: &[u8]) -> Result<ParsedEnvelope<'_>, VaultErro
         });
     }
 
-    let aad_end = ENVELOPE_PREFIX_LEN
-        .checked_add(header_len)
-        .ok_or_else(|| VaultError::MalformedEnvelope {
+    let aad_end = ENVELOPE_PREFIX_LEN.checked_add(header_len).ok_or_else(|| {
+        VaultError::MalformedEnvelope {
             reason: "header length overflow".to_owned(),
-        })?;
-    let nonce_end = aad_end
-        .checked_add(XCHACHA_NONCE_LEN)
-        .ok_or_else(|| VaultError::MalformedEnvelope {
-            reason: "nonce offset overflow".to_owned(),
-        })?;
+        }
+    })?;
+    let nonce_end =
+        aad_end
+            .checked_add(XCHACHA_NONCE_LEN)
+            .ok_or_else(|| VaultError::MalformedEnvelope {
+                reason: "nonce offset overflow".to_owned(),
+            })?;
 
     if file_bytes.len() < nonce_end + POLY1305_TAG_LEN {
         return Err(VaultError::MalformedEnvelope {

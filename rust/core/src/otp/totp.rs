@@ -37,20 +37,18 @@ pub fn generate_totp(
         });
     }
 
-    let ts_u64 = u64::try_from(unix_timestamp_s).map_err(|_| {
-        VaultError::InvalidAccountParameters {
+    let ts_u64 =
+        u64::try_from(unix_timestamp_s).map_err(|_| VaultError::InvalidAccountParameters {
             reason: "Unix timestamp must be non-negative".to_owned(),
-        }
-    })?;
+        })?;
 
     let period_u64 = u64::from(period_seconds);
     let time_step = ts_u64 / period_u64;
     let elapsed_u64 = ts_u64 % period_u64;
-    let elapsed_u32 = u32::try_from(elapsed_u64).map_err(|_| {
-        VaultError::InvalidAccountParameters {
+    let elapsed_u32 =
+        u32::try_from(elapsed_u64).map_err(|_| VaultError::InvalidAccountParameters {
             reason: "TOTP elapsed seconds overflow".to_owned(),
-        }
-    })?;
+        })?;
 
     let remaining_seconds = period_seconds.saturating_sub(elapsed_u32);
     let progress = f64::from(remaining_seconds) / f64::from(period_seconds);

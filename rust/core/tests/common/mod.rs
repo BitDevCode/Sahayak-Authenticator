@@ -31,9 +31,12 @@ impl MockBackoffIntegrityProvider {
     }
 
     pub fn advance_time_seconds(&self, seconds: u64) -> Result<(), VaultError> {
-        let mut guard = self.clock.lock().map_err(|_| VaultError::BackoffIntegrityError {
-            message: "clock mutex poisoned".to_owned(),
-        })?;
+        let mut guard = self
+            .clock
+            .lock()
+            .map_err(|_| VaultError::BackoffIntegrityError {
+                message: "clock mutex poisoned".to_owned(),
+            })?;
         guard.elapsed_realtime_ms = guard
             .elapsed_realtime_ms
             .saturating_add(seconds.saturating_mul(1000));
@@ -44,9 +47,12 @@ impl MockBackoffIntegrityProvider {
     }
 
     pub fn set_wall_clock(&self, new_wall_epoch_s: i64) -> Result<(), VaultError> {
-        let mut guard = self.clock.lock().map_err(|_| VaultError::BackoffIntegrityError {
-            message: "clock mutex poisoned".to_owned(),
-        })?;
+        let mut guard = self
+            .clock
+            .lock()
+            .map_err(|_| VaultError::BackoffIntegrityError {
+                message: "clock mutex poisoned".to_owned(),
+            })?;
         guard.wall_epoch_s = new_wall_epoch_s;
         Ok(())
     }
@@ -56,9 +62,12 @@ impl MockBackoffIntegrityProvider {
         post_boot_elapsed_ms: u64,
         new_wall_epoch_s: i64,
     ) -> Result<(), VaultError> {
-        let mut guard = self.clock.lock().map_err(|_| VaultError::BackoffIntegrityError {
-            message: "clock mutex poisoned".to_owned(),
-        })?;
+        let mut guard = self
+            .clock
+            .lock()
+            .map_err(|_| VaultError::BackoffIntegrityError {
+                message: "clock mutex poisoned".to_owned(),
+            })?;
         guard.boot_count = guard.boot_count.saturating_add(1);
         guard.elapsed_realtime_ms = post_boot_elapsed_ms;
         guard.wall_epoch_s = new_wall_epoch_s;
@@ -78,19 +87,21 @@ impl MockBackoffIntegrityProvider {
 
 impl BackoffIntegrityProvider for MockBackoffIntegrityProvider {
     fn clock_snapshot(&self) -> Result<ClockSnapshot, VaultError> {
-        let guard = self.clock.lock().map_err(|_| VaultError::BackoffIntegrityError {
-            message: "clock mutex poisoned".to_owned(),
-        })?;
+        let guard = self
+            .clock
+            .lock()
+            .map_err(|_| VaultError::BackoffIntegrityError {
+                message: "clock mutex poisoned".to_owned(),
+            })?;
         Ok(*guard)
     }
 
     fn compute_mac(&self, payload: &[u8]) -> Result<[u8; 32], VaultError> {
-        let mut mac =
-            Hmac::<Sha256>::new_from_slice(&self.mac_key).map_err(|_| {
-                VaultError::BackoffIntegrityError {
-                    message: "failed to init mock HMAC".to_owned(),
-                }
-            })?;
+        let mut mac = Hmac::<Sha256>::new_from_slice(&self.mac_key).map_err(|_| {
+            VaultError::BackoffIntegrityError {
+                message: "failed to init mock HMAC".to_owned(),
+            }
+        })?;
         mac.update(payload);
         let bytes = mac.finalize().into_bytes();
         let arr: [u8; 32] =

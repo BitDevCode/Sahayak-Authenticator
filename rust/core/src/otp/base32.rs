@@ -121,7 +121,8 @@ pub fn decode_base32_secret(input: &str) -> Result<NormalizedBase32Secret, Vault
         BASE32_NOPAD
             .decode(unpadded.as_bytes())
             .map_err(|_| VaultError::InvalidBase32Secret {
-                reason: "invalid RFC 4648 Base32 encoding or non-canonical trailing bits".to_owned(),
+                reason: "invalid RFC 4648 Base32 encoding or non-canonical trailing bits"
+                    .to_owned(),
             })?;
 
     if decoded.len() < MIN_SECRET_BYTES {

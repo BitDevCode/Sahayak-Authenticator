@@ -39,29 +39,26 @@ fn compute_hmac(
 ) -> Result<Zeroizing<Vec<u8>>, VaultError> {
     let bytes = match algorithm {
         HashAlgorithm::Sha1 => {
-            let mut mac = Hmac::<Sha1>::new_from_slice(secret).map_err(|_| {
-                VaultError::CryptoError {
+            let mut mac =
+                Hmac::<Sha1>::new_from_slice(secret).map_err(|_| VaultError::CryptoError {
                     message: "failed to initialize HMAC-SHA1".to_owned(),
-                }
-            })?;
+                })?;
             mac.update(message);
             mac.finalize().into_bytes().to_vec()
         }
         HashAlgorithm::Sha256 => {
-            let mut mac = Hmac::<Sha256>::new_from_slice(secret).map_err(|_| {
-                VaultError::CryptoError {
+            let mut mac =
+                Hmac::<Sha256>::new_from_slice(secret).map_err(|_| VaultError::CryptoError {
                     message: "failed to initialize HMAC-SHA256".to_owned(),
-                }
-            })?;
+                })?;
             mac.update(message);
             mac.finalize().into_bytes().to_vec()
         }
         HashAlgorithm::Sha512 => {
-            let mut mac = Hmac::<Sha512>::new_from_slice(secret).map_err(|_| {
-                VaultError::CryptoError {
+            let mut mac =
+                Hmac::<Sha512>::new_from_slice(secret).map_err(|_| VaultError::CryptoError {
                     message: "failed to initialize HMAC-SHA512".to_owned(),
-                }
-            })?;
+                })?;
             mac.update(message);
             mac.finalize().into_bytes().to_vec()
         }

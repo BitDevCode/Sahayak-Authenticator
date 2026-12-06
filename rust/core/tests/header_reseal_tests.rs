@@ -76,11 +76,20 @@ fn header_mutations_force_fresh_payload_nonce_and_valid_aad_reseal() -> TestResu
     // Biometric unlock works with exact secret and fails with wrong secret.
     svc.lock_vault();
     assert!(matches!(
-        svc.unlock_vault_with_biometric_secret(&vault_path, &backoff_path, &[0x99u8; 32], &integrity),
+        svc.unlock_vault_with_biometric_secret(
+            &vault_path,
+            &backoff_path,
+            &[0x99u8; 32],
+            &integrity
+        ),
         Err(VaultError::AuthenticationFailed { .. })
     ));
-    let bio_status =
-        svc.unlock_vault_with_biometric_secret(&vault_path, &backoff_path, &bio_secret, &integrity)?;
+    let bio_status = svc.unlock_vault_with_biometric_secret(
+        &vault_path,
+        &backoff_path,
+        &bio_secret,
+        &integrity,
+    )?;
     assert!(bio_status.is_unlocked);
     assert_eq!(svc.compute_live_otps(1_765_000_020)?, otps_before);
 
@@ -126,7 +135,12 @@ fn header_mutations_force_fresh_payload_nonce_and_valid_aad_reseal() -> TestResu
 
     // 3. Export encrypted backup -> requires master password confirmation, strips biometric slot, fresh nonce.
     assert!(matches!(
-        svc.export_encrypted_backup_bytes(&backoff_path, "wrong-confirm-pw", 1_765_000_050, &integrity),
+        svc.export_encrypted_backup_bytes(
+            &backoff_path,
+            "wrong-confirm-pw",
+            1_765_000_050,
+            &integrity
+        ),
         Err(VaultError::AuthenticationFailed { .. })
     ));
     let backup_bytes = svc.export_encrypted_backup_bytes(
