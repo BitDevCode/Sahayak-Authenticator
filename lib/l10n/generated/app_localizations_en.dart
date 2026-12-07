@@ -39,6 +39,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionClose => 'Close';
 
   @override
+  String get actionBack => 'Back';
+
+  @override
   String get actionRetry => 'Retry';
 
   @override
@@ -131,6 +134,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lockUnlockButton => 'Unlock vault';
+
+  @override
+  String get lockUnlockingButton => 'Unlocking vault…';
 
   @override
   String get lockBiometricButton => 'Unlock with biometrics';
@@ -240,6 +246,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorTabManual => 'Manual';
+
+  @override
+  String get scannerTitle => 'Scan QR code';
+
+  @override
+  String get scannerTorchTooltip => 'Toggle flashlight';
+
+  @override
+  String get scannerActionQrImage => 'QR image';
+
+  @override
+  String get scannerActionEnterManually => 'Enter manually';
+
+  @override
+  String get scannerCameraDeniedTitle => 'Camera access is off';
+
+  @override
+  String get scannerCameraUnavailableTitle => 'Camera unavailable';
+
+  @override
+  String get scannerCameraOptionalMessage =>
+      'Camera access is optional. You can import a QR image from Photos or enter your Base32 secret key manually below.';
+
+  @override
+  String get scannerGrantCameraButton => 'Allow camera access';
 
   @override
   String get editorCameraHint =>

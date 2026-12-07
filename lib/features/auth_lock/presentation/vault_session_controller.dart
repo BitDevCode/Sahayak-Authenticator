@@ -243,7 +243,8 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
   /// redirects to `/lock` before zeroizing Rust vault memory and clipboard.
   Future<void> lockNow() async {
     final current = state.value;
-    if (current != null && (current.isUnlocked || current.lastFailure != null)) {
+    if (current != null &&
+        (current.isUnlocked || current.lastFailure != null)) {
       state = AsyncData(
         current.copyWith(isUnlocked: false, isBusy: false, clearFailure: true),
       );

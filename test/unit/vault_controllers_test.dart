@@ -283,7 +283,10 @@ void main() {
         addTearDown(container.dispose);
 
         // Keep providers subscribed like a mounted widget tree.
-        final homeSub = container.listen(vaultHomeControllerProvider, (_, _) {});
+        final homeSub = container.listen(
+          vaultHomeControllerProvider,
+          (_, _) {},
+        );
         final clockSub = container.listen(totpClockProvider, (_, _) {});
         addTearDown(homeSub.close);
         addTearDown(clockSub.close);

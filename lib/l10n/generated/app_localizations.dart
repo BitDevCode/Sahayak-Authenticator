@@ -151,6 +151,12 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get actionClose;
 
+  /// No description provided for @actionBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get actionBack;
+
   /// No description provided for @actionRetry.
   ///
   /// In en, this message translates to:
@@ -324,6 +330,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlock vault'**
   String get lockUnlockButton;
+
+  /// No description provided for @lockUnlockingButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocking vault…'**
+  String get lockUnlockingButton;
 
   /// No description provided for @lockBiometricButton.
   ///
@@ -504,6 +516,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manual'**
   String get editorTabManual;
+
+  /// No description provided for @scannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get scannerTitle;
+
+  /// No description provided for @scannerTorchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle flashlight'**
+  String get scannerTorchTooltip;
+
+  /// No description provided for @scannerActionQrImage.
+  ///
+  /// In en, this message translates to:
+  /// **'QR image'**
+  String get scannerActionQrImage;
+
+  /// No description provided for @scannerActionEnterManually.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter manually'**
+  String get scannerActionEnterManually;
+
+  /// No description provided for @scannerCameraDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off'**
+  String get scannerCameraDeniedTitle;
+
+  /// No description provided for @scannerCameraUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera unavailable'**
+  String get scannerCameraUnavailableTitle;
+
+  /// No description provided for @scannerCameraOptionalMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is optional. You can import a QR image from Photos or enter your Base32 secret key manually below.'**
+  String get scannerCameraOptionalMessage;
+
+  /// No description provided for @scannerGrantCameraButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow camera access'**
+  String get scannerGrantCameraButton;
 
   /// No description provided for @editorCameraHint.
   ///
