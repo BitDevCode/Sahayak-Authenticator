@@ -390,10 +390,16 @@ void main() {
         2,
       );
 
-      // AppLifecycleState.inactive alone (e.g. biometric/camera dialog) must NOT lock.
+      // Start in foreground (`resumed`); `inactive` alone (e.g. biometric/camera dialog) must NOT lock.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
       expect(find.text('GitHub'), findsOneWidget);
+      expect(bridge.isUnlocked, isTrue);
+
+      // Return to foreground (`resumed`) after system overlay closes.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
 
       // 2. Tap manual Lock button in AppBar -> routes immediately to LockScreen.
       await tester.tap(find.byKey(const Key('home_lock_button')));
@@ -456,9 +462,23 @@ void main() {
           .data!;
       expect(rolledOverCode, isNot(initialCode));
 
-      // 6. Backgrounding via hidden -> paused triggers auto-lock back to LockScreen.
+      // 6. Backgrounding via resumed -> inactive -> hidden -> paused auto-locks immediately.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(bridge.isUnlocked, isTrue);
+
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+
+      // Rust vault memory is zeroized immediately while backgrounded.
+      expect(bridge.isUnlocked, isFalse);
+      expect(bridge.lockCallCount, 2);
+
+      // Returning to foreground re-enables Flutter frame scheduling and renders /lock.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
     },
