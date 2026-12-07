@@ -12,6 +12,7 @@ abstract final class AppSpacing {
   static const double radiusSmall = 6;
   static const double radiusInput = 10;
   static const double radiusCard = 12;
+  static const double radiusSheet = 24;
   static const double radiusPill = 9999;
 
   static const double minTouchTarget = 48;
