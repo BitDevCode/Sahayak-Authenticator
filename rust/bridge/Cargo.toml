@@ -11,6 +11,10 @@ repository.workspace = true
 name = "sahayak_bridge"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[features]
+default = []
+frb-generated = []
+
 [dependencies]
 sahayak-core = { path = "../core" }
 flutter_rust_bridge = "^2.13.0"

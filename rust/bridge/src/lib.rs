@@ -14,4 +14,8 @@ pub mod api;
 pub mod jni_bio_bridge;
 pub mod runtime;
 
+#[cfg(feature = "frb-generated")]
+#[allow(unsafe_code, clippy::all, clippy::pedantic)]
+mod frb_generated;
+
 pub use sahayak_core::VaultError;

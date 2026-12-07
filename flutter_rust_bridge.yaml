@@ -4,3 +4,4 @@ rust_output: rust/bridge/src/frb_generated.rs
 dart_output: lib/core/ffi
 web: false
 dart_format_line_length: 80
+add_mod_to_lib: false
