@@ -45,11 +45,13 @@ class AdaptiveShell extends StatelessWidget {
                   _onDestinationSelected(context, idx),
               destinations: [
                 NavigationDestination(
+                  key: const Key('nav_vault_destination'),
                   icon: const Icon(Icons.shield_outlined),
                   selectedIcon: const Icon(Icons.shield),
                   label: l10n.navVault,
                 ),
                 NavigationDestination(
+                  key: const Key('nav_settings_destination'),
                   icon: const Icon(Icons.settings_outlined),
                   selectedIcon: const Icon(Icons.settings),
                   label: l10n.navSettings,
@@ -73,12 +75,18 @@ class AdaptiveShell extends StatelessWidget {
                     : NavigationRailLabelType.selected,
                 destinations: [
                   NavigationRailDestination(
-                    icon: const Icon(Icons.shield_outlined),
+                    icon: const Icon(
+                      Icons.shield_outlined,
+                      key: Key('nav_vault_icon'),
+                    ),
                     selectedIcon: const Icon(Icons.shield),
                     label: Text(l10n.navVault),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.settings_outlined),
+                    icon: const Icon(
+                      Icons.settings_outlined,
+                      key: Key('nav_settings_icon'),
+                    ),
                     selectedIcon: const Icon(Icons.settings),
                     label: Text(l10n.navSettings),
                   ),

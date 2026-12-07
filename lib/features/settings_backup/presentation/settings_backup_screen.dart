@@ -38,6 +38,7 @@ class SettingsBackupScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
+        key: const Key('settings_list_view'),
         padding: const EdgeInsets.all(AppSpacing.s16),
         children: [
           Center(

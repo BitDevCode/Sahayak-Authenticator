@@ -1,34 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Brand teal medallion sized within Android 12+ 72dp circular splash safe zone -->
+    <!--
+      Sahayak Cold-Launch Splash Emblem
+      Matches the adaptive launcher shield + 24-spoke Ashoka Chakra + solid padlock
+      emblem, strictly centered inside the Android 12+ splash circular safe zone.
+    -->
+
+    <!-- Deep navy inner shield cavity matching splash_background (#0F172A) -->
     <path
-        android:fillColor="#0F766E"
-        android:pathData="M54,20a34,34 0 1,0 0,68a34,34 0 1,0 0,-68z" />
-    <!-- Outer white shield silhouette -->
+        android:fillColor="#0F172A"
+        android:pathData="M54,25.5C46.5,29.6 39,32.4 33.2,34.4L33.2,51.5C33.2,64.8 41.8,75.8 54,82C66.2,75.8 74.8,64.8 74.8,51.5L74.8,34.4C69,32.4 61.5,29.6 54,25.5Z" />
+
+    <!-- Right Indian Emerald Green ribbon (#16A34A -> #138808) -->
+    <path android:pathData="M54,23C62,27.5 70,30.5 77,32.5L77,51.5C77,66 67.5,78 54,84.5L54,78.5C64.2,73.2 71.6,63.2 71.6,51.5L71.6,36.8C65.6,35 59.6,32.4 54,28.8Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#138808"
+                android:endX="74"
+                android:endY="82"
+                android:startColor="#16A34A"
+                android:startX="56"
+                android:startY="24"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Left Indian Saffron ribbon (#FF9933 -> #F57C00) -->
+    <path android:pathData="M54,23C46,27.5 38,30.5 31,32.5L31,51.5C31,66 40.5,78 54,84.5L54,78.5C43.8,73.2 36.4,63.2 36.4,51.5L36.4,36.8C42.4,35 48.4,32.4 54,28.8Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#F57C00"
+                android:endX="34"
+                android:endY="82"
+                android:startColor="#FF9933"
+                android:startX="52"
+                android:startY="24"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Intertwined ribbon weave accents -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,31L37,38v12.5c0,11.2 7.3,21.6 17,24.5c9.7,-2.9 17,-13.3 17,-24.5V38L54,31z" />
-    <!-- Inner teal shield cutout -->
+        android:fillColor="#FF9933"
+        android:pathData="M54,23L58.4,25.5L54,28.8L51.8,27.3Z" />
     <path
-        android:fillColor="#0F766E"
-        android:pathData="M54,35.2L40.8,40.7v9.8c0,9.0 5.7,17.4 13.2,20.0c7.5,-2.6 13.2,-11.0 13.2,-20.0V40.7L54,35.2z" />
-    <!-- Padlock shackle -->
+        android:fillColor="#16A34A"
+        android:pathData="M54,84.5L49.6,81.8L54,78.5L56.2,80.1Z" />
+
+    <!-- Ashoka Chakra outer ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.6"
+        android:pathData="M54,37.5A14.5,14.5 0 1,0 54,66.5A14.5,14.5 0 1,0 54,37.5Z"
+        android:strokeColor="#F8FAFC"
+        android:strokeWidth="1.45" />
+
+    <!-- Ashoka Chakra inner ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,41.4A10.6,10.6 0 1,0 54,62.6A10.6,10.6 0 1,0 54,41.4Z"
+        android:strokeColor="#E2E8F0"
+        android:strokeWidth="0.9" />
+
+    <!-- Exact 24 Ashoka Chakra radial spokes -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M64.60,52.00L68.50,52.00 M64.24,54.74L68.01,55.75 M63.18,57.30L66.56,59.25 M61.50,59.50L64.25,62.25 M59.30,61.18L61.25,64.56 M56.74,62.24L57.75,66.01 M54.00,62.60L54.00,66.50 M51.26,62.24L50.25,66.01 M48.70,61.18L46.75,64.56 M46.50,59.50L43.75,62.25 M44.82,57.30L41.44,59.25 M43.76,54.74L39.99,55.75 M43.40,52.00L39.50,52.00 M43.76,49.26L39.99,48.25 M44.82,46.70L41.44,44.75 M46.50,44.50L43.75,41.75 M48.70,42.82L46.75,39.44 M51.26,41.76L50.25,37.99 M54.00,41.40L54.00,37.50 M56.74,41.76L57.75,37.99 M59.30,42.82L61.25,39.44 M61.50,44.50L64.25,41.75 M63.18,46.70L66.56,44.75 M64.24,49.26L68.01,48.25"
+        android:strokeColor="#E2E8F0"
         android:strokeLineCap="round"
-        android:pathData="M48.8,51.2v-3.6c0,-2.9 2.3,-5.2 5.2,-5.2s5.2,2.3 5.2,5.2v3.6" />
-    <!-- Padlock body -->
+        android:strokeWidth="0.85" />
+
+    <!-- Minimal solid padlock shackle -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M46.8,50.5h14.4c1.3,0 2.4,1.1 2.4,2.4v8.6c0,1.3 -1.1,2.4 -2.4,2.4H46.8c-1.3,0 -2.4,-1.1 -2.4,-2.4v-8.6C44.4,51.6 45.5,50.5 46.8,50.5z" />
-    <!-- Keyhole -->
+        android:fillColor="#00000000"
+        android:pathData="M50.3,51.2L50.3,48.6C50.3,46.55 51.95,44.9 54,44.9C56.05,44.9 57.7,46.55 57.7,48.6L57.7,51.2"
+        android:strokeColor="#F8FAFC"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.1" />
+
+    <!-- Minimal solid padlock body -->
     <path
-        android:fillColor="#0F766E"
-        android:pathData="M54,54.8c-1.1,0 -2.0,0.9 -2.0,2.0c0,0.7 0.4,1.3 1.0,1.7l-0.5,2.6h3.0l-0.5,-2.6c0.6,-0.4 1.0,-1.0 1.0,-1.7C56.0,55.7 55.1,54.8 54,54.8z" />
+        android:fillColor="#F8FAFC"
+        android:pathData="M49.9,50.8L58.1,50.8C59.04,50.8 59.8,51.56 59.8,52.5L59.8,57.4C59.8,58.34 59.04,59.1 58.1,59.1L49.9,59.1C48.96,59.1 48.2,58.34 48.2,57.4L48.2,52.5C48.2,51.56 48.96,50.8 49.9,50.8Z" />
+
+    <!-- High-contrast deep navy keyhole cutout -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M54,53.1C53.25,53.1 52.65,53.7 52.65,54.45C52.65,54.96 52.93,55.4 53.35,55.63L53.02,57.35L54.98,57.35L54.65,55.63C55.07,55.4 55.35,54.96 55.35,54.45C55.35,53.7 54.75,53.1 54,53.1Z" />
 </vector>

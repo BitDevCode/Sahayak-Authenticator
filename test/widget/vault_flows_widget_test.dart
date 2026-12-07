@@ -499,6 +499,10 @@ void main() {
   testWidgets(
     'Categorized Settings live-updates AMOLED theme, bottom search bar, continuous digits, Z-A sort, and Hide Codes 5s auto-rehide',
     (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final bridge = FakeVaultBridgeClient(
         exists: true,
         isUnlocked: true,
@@ -555,93 +559,58 @@ void main() {
 
       await pumpApp(tester, bridge: bridge, security: security);
 
-      // Default top search bar and A-Z issuer order.
+      // Default top search bar sits above cards and A-Z issuer order places AlphaCloud above ZetaMail.
       expect(
         find.byKey(const Key('home_top_search_container')),
         findsOneWidget,
       );
       expect(find.byKey(const Key('home_bottom_search_dock')), findsNothing);
-      expect(
-        tester.getTopLeft(find.byKey(const Key('account_card_acc-alpha'))).dy,
-        lessThan(
-          tester.getTopLeft(find.byKey(const Key('account_card_acc-zeta'))).dy,
-        ),
-      );
+      final topSearchDy = tester
+          .getTopLeft(find.byKey(const Key('home_top_search_container')))
+          .dy;
+      final alphaInitialDy = tester
+          .getTopLeft(find.byKey(const Key('account_card_acc-alpha')))
+          .dy;
+      final zetaInitialDy = tester
+          .getTopLeft(find.byKey(const Key('account_card_acc-zeta')))
+          .dy;
+      expect(topSearchDy, lessThan(alphaInitialDy));
+      expect(alphaInitialDy, lessThan(zetaInitialDy));
 
-      // Navigate to Settings tab.
-      await tester.tap(find.text('Settings'));
+      // Navigate to Settings tab via explicit NavigationDestination key.
+      await tester.tap(find.byKey(const Key('nav_settings_destination')));
       await tester.pumpAndSettle();
 
-      final settingsScrollable = find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      );
+      Future<void> ensureAndTap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
 
-      // Verify categorized section headers exist.
+      // Verify Security and Appearance headers, and enable Hide Codes.
       expect(find.text('Security'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Appearance'),
-        200,
-        scrollable: settingsScrollable,
-      );
+      await ensureAndTap(find.byKey(const Key('settings_hide_codes_switch')));
+
+      await tester.ensureVisible(find.text('Appearance'));
+      await tester.pumpAndSettle();
       expect(find.text('Appearance'), findsOneWidget);
 
-      // Enable Hide Codes in Security.
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('settings_hide_codes_switch')),
-        -200,
-        scrollable: settingsScrollable,
-      );
-      await tester.tap(find.byKey(const Key('settings_hide_codes_switch')));
-      await tester.pumpAndSettle();
-
       // Configure AMOLED theme, Bottom search bar, Continuous digits, Issuer (Z-A), and disable code animation.
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('settings_theme_amoled')),
-        200,
-        scrollable: settingsScrollable,
-      );
-      await tester.tap(find.byKey(const Key('settings_theme_amoled')));
-      await tester.pumpAndSettle();
-
-      await tester.scrollUntilVisible(
-        find.text('Bottom'),
-        200,
-        scrollable: settingsScrollable,
-      );
-      await tester.tap(find.text('Bottom'));
-      await tester.pumpAndSettle();
-
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('settings_digit_style_continuous')),
-        200,
-        scrollable: settingsScrollable,
-      );
-      await tester.tap(
+      await ensureAndTap(find.byKey(const Key('settings_theme_amoled')));
+      await ensureAndTap(find.text('Bottom'));
+      await ensureAndTap(
         find.byKey(const Key('settings_digit_style_continuous')),
       );
-      await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('settings_sort_order_dropdown')),
-        200,
-        scrollable: settingsScrollable,
-      );
-      await tester.tap(find.byKey(const Key('settings_sort_order_dropdown')));
-      await tester.pumpAndSettle();
+      await ensureAndTap(find.byKey(const Key('settings_sort_order_dropdown')));
       await tester.tap(find.text('Issuer (Z–A)').last);
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('settings_animate_code_switch')),
-        200,
-        scrollable: settingsScrollable,
-      );
-      await tester.tap(find.byKey(const Key('settings_animate_code_switch')));
-      await tester.pumpAndSettle();
+      await ensureAndTap(find.byKey(const Key('settings_animate_code_switch')));
 
       // Switch back to Vault Home and verify every setting took live effect.
-      await tester.tap(find.text('Vault'));
+      await tester.tap(find.byKey(const Key('nav_vault_destination')));
       await tester.pumpAndSettle();
 
       // AMOLED Black theme uses true-black (#000000) surface.
@@ -650,16 +619,20 @@ void main() {
       );
       expect(vaultTheme.colorScheme.surface, Colors.black);
 
+      // Bottom search dock renders below account cards.
       expect(find.byKey(const Key('home_bottom_search_dock')), findsOneWidget);
       expect(find.byKey(const Key('home_top_search_container')), findsNothing);
-
-      // Issuer (Z-A) puts ZetaMail above AlphaCloud.
-      expect(
-        tester.getTopLeft(find.byKey(const Key('account_card_acc-zeta'))).dy,
-        lessThan(
-          tester.getTopLeft(find.byKey(const Key('account_card_acc-alpha'))).dy,
-        ),
-      );
+      final bottomSearchDy = tester
+          .getTopLeft(find.byKey(const Key('home_bottom_search_dock')))
+          .dy;
+      final zetaSortedDy = tester
+          .getTopLeft(find.byKey(const Key('account_card_acc-zeta')))
+          .dy;
+      final alphaSortedDy = tester
+          .getTopLeft(find.byKey(const Key('account_card_acc-alpha')))
+          .dy;
+      expect(zetaSortedDy, lessThan(alphaSortedDy));
+      expect(bottomSearchDy, greaterThan(alphaSortedDy));
 
       // Hide Codes + Continuous digit style masks as 6 continuous dots with zero semantics leakage.
       final semanticsHandle = tester.ensureSemantics();
@@ -667,6 +640,10 @@ void main() {
 
       expect(find.text('••••••'), findsNWidgets(2));
       expect(find.bySemanticsLabel(RegExp('999888|111222')), findsNothing);
+      expect(
+        find.bySemanticsLabel('Verification code hidden. Tap to reveal.'),
+        findsAtLeastNWidgets(1),
+      );
 
       // Tap to reveal shows continuous digits ('999888').
       await tester.tap(find.byKey(const Key('account_card_acc-zeta')));
@@ -684,6 +661,10 @@ void main() {
   testWidgets(
     'Settings Support and Share open offline How to Use guide, copy zero-secret diagnostics, and dispatch HTTPS/share intents',
     (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final bridge = FakeVaultBridgeClient(
         exists: true,
         isUnlocked: true,
@@ -718,32 +699,29 @@ void main() {
 
       await pumpApp(tester, bridge: bridge, security: security);
 
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.byKey(const Key('nav_settings_destination')));
       await tester.pumpAndSettle();
 
-      final settingsScrollable = find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      );
+      Future<void> ensureAndTap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
 
-      // Verify Manage Your Data, Support, and Share section headers.
-      await tester.scrollUntilVisible(
-        find.text('Manage Your Data'),
-        250,
-        scrollable: settingsScrollable,
-      );
+      // Verify Manage Your Data and Support section headers.
+      await tester.ensureVisible(find.text('Manage Your Data'));
+      await tester.pumpAndSettle();
       expect(find.text('Manage Your Data'), findsOneWidget);
 
-      await tester.scrollUntilVisible(
+      await tester.ensureVisible(
         find.byKey(const Key('settings_how_to_use_tile')),
-        250,
-        scrollable: settingsScrollable,
       );
+      await tester.pumpAndSettle();
       expect(find.text('Support'), findsOneWidget);
 
       // Open offline How to Use guide screen.
-      await tester.tap(find.byKey(const Key('settings_how_to_use_tile')));
-      await tester.pumpAndSettle();
+      await ensureAndTap(find.byKey(const Key('settings_how_to_use_tile')));
       expect(find.byKey(const Key('how_to_use_screen')), findsOneWidget);
       expect(find.text('1. Adding accounts'), findsOneWidget);
       expect(find.text('2. Tap-to-copy & Hide codes'), findsOneWidget);
@@ -752,13 +730,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Copy Diagnostic Info must NEVER include vault accounts, issuers, or OTPs.
-      await tester.scrollUntilVisible(
+      await ensureAndTap(
         find.byKey(const Key('settings_copy_diagnostics_tile')),
-        250,
-        scrollable: settingsScrollable,
       );
-      await tester.tap(find.byKey(const Key('settings_copy_diagnostics_tile')));
-      await tester.pumpAndSettle();
 
       final copied = security.lastCopiedPlainText;
       expect(copied, isNotNull);
@@ -776,36 +750,31 @@ void main() {
         findsOneWidget,
       );
 
+      // Dismiss diagnostic snackbar before interacting with lower Settings tiles.
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('settings_list_view'))),
+      ).hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+
       // Feedback opens GitHub Issues.
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('settings_feedback_tile')),
-        -150,
-        scrollable: settingsScrollable,
-      );
-      await tester.tap(find.byKey(const Key('settings_feedback_tile')));
-      await tester.pump();
+      await ensureAndTap(find.byKey(const Key('settings_feedback_tile')));
       expect(
         security.lastOpenedUrl,
         'https://github.com/BitDevCode/Sahayak-Authenticator/issues',
       );
 
-      // Share section: scroll to bottom footer so tiles sit well above any SnackBar.
-      await tester.scrollUntilVisible(
-        find.text('Sahayak v1.0.0 (GPL-3.0)'),
-        250,
-        scrollable: settingsScrollable,
-      );
+      // Share section: Invite a friend + Rate / star Sahayak.
+      await tester.ensureVisible(find.text('Share'));
+      await tester.pumpAndSettle();
       expect(find.text('Share'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('settings_invite_friend_tile')));
-      await tester.pump();
+      await ensureAndTap(find.byKey(const Key('settings_invite_friend_tile')));
       expect(
         security.lastSharedText,
         contains('https://github.com/BitDevCode/Sahayak-Authenticator'),
       );
 
-      await tester.tap(find.byKey(const Key('settings_rate_star_tile')));
-      await tester.pump();
+      await ensureAndTap(find.byKey(const Key('settings_rate_star_tile')));
       expect(
         security.lastOpenedUrl,
         'https://github.com/BitDevCode/Sahayak-Authenticator',

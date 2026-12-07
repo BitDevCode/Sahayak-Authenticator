@@ -108,6 +108,7 @@ class AccountOtpCard extends StatelessWidget {
                     const SizedBox(width: AppSpacing.s12),
                     Expanded(
                       child: Semantics(
+                        container: true,
                         header: true,
                         label: l10n.homeAccountHeaderSemantic(
                           account.issuer,
@@ -176,6 +177,7 @@ class AccountOtpCard extends StatelessWidget {
                     Expanded(
                       child: isMasked
                           ? Semantics(
+                              container: true,
                               label: l10n.homeCodeHiddenSemantic,
                               excludeSemantics: true,
                               child: _OtpCodeDisplay(
@@ -204,6 +206,7 @@ class AccountOtpCard extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.s8),
                     Semantics(
+                      container: true,
                       button: true,
                       label: isMasked
                           ? l10n.homeRevealCodeSemantic(
