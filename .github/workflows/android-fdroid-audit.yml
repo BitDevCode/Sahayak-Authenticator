@@ -212,9 +212,9 @@ jobs:
 
             # 2. minSdkVersion == 26 and android:allowBackup == false verification.
             badging="$("$AAPT2" dump badging "$apk")"
-            if ! echo "$badging" | grep -Fq "sdkVersion:'26'"; then
+            if ! echo "$badging" | grep -Eq "^(minSdkVersion|sdkVersion):'26'$"; then
               echo "FAIL: Expected minSdkVersion 26 in $apk_name"
-              echo "$badging" | grep -E "sdkVersion|targetSdkVersion" || true
+              echo "$badging" | grep -iE "sdkVersion" || true
               exit 1
             fi
 
