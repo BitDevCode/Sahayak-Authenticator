@@ -279,8 +279,16 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.lock_open_outlined),
-                label: Text(l10n.lockUnlockButton),
+                label: Text(
+                  isBusy ? l10n.lockUnlockingButton : l10n.lockUnlockButton,
+                ),
               ),
+              if (isBusy) ...[
+                const SizedBox(height: AppSpacing.s12),
+                const LinearProgressIndicator(
+                  key: Key('lock_busy_progress_indicator'),
+                ),
+              ],
               if (session.canUseBiometrics) ...[
                 const SizedBox(height: AppSpacing.s12),
                 OutlinedButton.icon(

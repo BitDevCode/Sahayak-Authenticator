@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/providers/core_providers.dart';
+import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
 import 'package:sahayak/features/vault_home/data/vault_home_repository.dart';
 import 'package:sahayak/features/vault_home/domain/vault_home_state.dart';
 
@@ -50,37 +52,159 @@ final class RevealedAccountIdsNotifier extends Notifier<Set<String>> {
   void hideAll() => state = <String>{};
 }
 
+/// Pure-Dart 1-second wall-clock ticker active exclusively while the vault is
+/// unlocked. Drives isolated `RepaintBoundary` countdown widgets without
+/// invoking Rust FFI on every tick.
+final totpClockProvider = NotifierProvider<TotpClockNotifier, int>(
+  TotpClockNotifier.new,
+);
+
+final class TotpClockNotifier extends Notifier<int> {
+  Timer? _timer;
+
+  @override
+  int build() {
+    ref.onDispose(_cancelTimer);
+
+    final (isUnlocked, _) = ref.watch(
+      vaultSessionProvider.select(
+        (s) => (s.value?.isUnlocked ?? false, s.value?.sessionEpoch ?? 0),
+      ),
+    );
+    final clock = ref.watch(unixClockProvider);
+    final initial = clock();
+
+    _cancelTimer();
+    if (isUnlocked) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!ref.mounted) {
+          _cancelTimer();
+          return;
+        }
+        final now = clock();
+        if (now != state) {
+          state = now;
+        }
+      });
+    }
+    return initial;
+  }
+
+  /// Re-reads the wall clock immediately (e.g. after returning from a system
+  /// dialog or advancing a test clock).
+  void syncNow() {
+    if (!ref.mounted) return;
+    final now = ref.read(unixClockProvider)();
+    if (now != state) {
+      state = now;
+    }
+  }
+
+  /// Synchronously stops the periodic timer prior to locking the vault.
+  void stopNow() {
+    _cancelTimer();
+  }
+
+  void _cancelTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+}
+
 final vaultHomeControllerProvider =
     AsyncNotifierProvider<VaultHomeController, VaultHomeState>(
       VaultHomeController.new,
     );
 
-/// Drives the live 1-second OTP refresh loop and unlocked account actions.
-///
-/// Disposed/invalidated immediately when the vault locks or backgrounds.
+/// Manages unlocked vault accounts and invokes Rust FFI strictly on initial
+/// load, TOTP period rollover boundaries, or explicit account mutations.
 final class VaultHomeController extends AsyncNotifier<VaultHomeState> {
-  Timer? _tickTimer;
+  int _generation = 0;
+  bool _isLocking = false;
+  bool _rolloverRefreshInFlight = false;
 
   VaultHomeRepository get _repo => ref.read(vaultHomeRepositoryProvider);
 
+  bool get _isSessionUnlocked =>
+      ref.read(vaultSessionProvider).value?.isUnlocked ?? false;
+
   @override
   Future<VaultHomeState> build() async {
-    ref.onDispose(_cancelTimer);
-    final snapshot = await _repo.loadAccountsAndLiveOtps();
-    if (!ref.mounted) return snapshot;
-    _startTickTimer();
-    return snapshot;
+    final (isUnlocked, _) = ref.watch(
+      vaultSessionProvider.select(
+        (s) => (s.value?.isUnlocked ?? false, s.value?.sessionEpoch ?? 0),
+      ),
+    );
+
+    final activeGen = ++_generation;
+    _rolloverRefreshInFlight = false;
+    ref.onDispose(() {
+      _generation++;
+      _rolloverRefreshInFlight = false;
+    });
+
+    if (!isUnlocked) {
+      _isLocking = true;
+      return VaultHomeState.empty;
+    }
+
+    _isLocking = false;
+
+    // Subscribe to the pure-Dart 1s clock and only hit Rust when a TOTP period
+    // boundary rolls over (never on intermediate seconds).
+    ref.listen<int>(totpClockProvider, (_, nextUnixS) {
+      _handleClockTick(nextUnixS, activeGen);
+    });
+
+    try {
+      final snapshot = await _repo.loadAccountsAndLiveOtps();
+      if (!ref.mounted ||
+          _generation != activeGen ||
+          _isLocking ||
+          !_isSessionUnlocked) {
+        return VaultHomeState.empty;
+      }
+      return snapshot;
+    } on VaultLockedFailure {
+      if (ref.mounted && _generation == activeGen && !_isLocking) {
+        unawaited(_handleUnexpectedVaultLocked());
+      }
+      return VaultHomeState.empty;
+    }
+  }
+
+  /// Synchronously halts all in-flight OTP callbacks and clears cached state
+  /// BEFORE Rust memory is zeroized during manual or background lock.
+  void stopAndClearForLock() {
+    _isLocking = true;
+    _generation++;
+    _rolloverRefreshInFlight = false;
+    state = const AsyncData(VaultHomeState.empty);
   }
 
   Future<void> refreshAccounts() async {
+    if (_isLocking || !_isSessionUnlocked) return;
+    final activeGen = _generation;
     try {
       final snapshot = await _repo.loadAccountsAndLiveOtps();
-      if (!ref.mounted) return;
+      if (!ref.mounted ||
+          _generation != activeGen ||
+          _isLocking ||
+          !_isSessionUnlocked) {
+        return;
+      }
       state = AsyncData(snapshot);
     } on VaultLockedFailure {
-      _cancelTimer();
+      if (ref.mounted && _generation == activeGen && !_isLocking) {
+        await _handleUnexpectedVaultLocked();
+      }
     } on AppFailure catch (failure, stack) {
-      if (!ref.mounted) return;
+      if (!ref.mounted ||
+          _generation != activeGen ||
+          _isLocking ||
+          !_isSessionUnlocked) {
+        return;
+      }
       state = AsyncError(failure, stack);
     }
   }
@@ -90,46 +214,68 @@ final class VaultHomeController extends AsyncNotifier<VaultHomeState> {
 
   Future<void> togglePin(AccountSummary account) async {
     await _repo.togglePin(account);
-    if (!ref.mounted) return;
+    if (!ref.mounted || _isLocking) return;
     await refreshAccounts();
   }
 
   Future<void> incrementHotp(String accountId) async {
     await _repo.incrementHotp(accountId);
-    if (!ref.mounted) return;
+    if (!ref.mounted || _isLocking) return;
     await refreshAccounts();
   }
 
   Future<void> softDelete(String accountId) async {
     await _repo.softDelete(accountId);
-    if (!ref.mounted) return;
+    if (!ref.mounted || _isLocking) return;
     await refreshAccounts();
   }
 
-  void _startTickTimer() {
-    _cancelTimer();
-    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      unawaited(_tickRefresh());
-    });
-  }
-
-  Future<void> _tickRefresh() async {
-    if (!ref.mounted) {
-      _cancelTimer();
+  void _handleClockTick(int nowUnixS, int activeGen) {
+    if (!ref.mounted ||
+        _generation != activeGen ||
+        _isLocking ||
+        !_isSessionUnlocked ||
+        _rolloverRefreshInFlight) {
       return;
     }
+    final current = state.value;
+    if (current == null || !current.needsOtpRolloverRefresh(nowUnixS)) {
+      return;
+    }
+    unawaited(_refreshOtpsForRollover(current, activeGen));
+  }
+
+  Future<void> _refreshOtpsForRollover(
+    VaultHomeState current,
+    int activeGen,
+  ) async {
+    _rolloverRefreshInFlight = true;
     try {
-      final snapshot = await _repo.loadAccountsAndLiveOtps();
-      if (!ref.mounted) return;
-      state = AsyncData(snapshot);
+      final refreshed = await _repo.refreshLiveOtpsOnly(current);
+      if (!ref.mounted ||
+          _generation != activeGen ||
+          _isLocking ||
+          !_isSessionUnlocked) {
+        return;
+      }
+      state = AsyncData(refreshed);
+    } on VaultLockedFailure {
+      if (ref.mounted && _generation == activeGen && !_isLocking) {
+        await _handleUnexpectedVaultLocked();
+      }
     } on AppFailure {
-      // Stop ticking cleanly if the vault was locked in the background.
-      _cancelTimer();
+      // Transient error on a rollover tick will retry cleanly on the next tick.
+    } finally {
+      if (_generation == activeGen) {
+        _rolloverRefreshInFlight = false;
+      }
     }
   }
 
-  void _cancelTimer() {
-    _tickTimer?.cancel();
-    _tickTimer = null;
+  Future<void> _handleUnexpectedVaultLocked() async {
+    stopAndClearForLock();
+    ref.read(totpClockProvider.notifier).stopNow();
+    if (!ref.mounted) return;
+    await ref.read(vaultSessionProvider.notifier).lockNow();
   }
 }

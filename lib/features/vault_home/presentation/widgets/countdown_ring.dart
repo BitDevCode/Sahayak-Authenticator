@@ -32,27 +32,29 @@ class OtpCountdownRing extends StatelessWidget {
         ? colorScheme.errorContainer
         : colorScheme.surfaceContainerHighest;
 
-    return Semantics(
-      label: l10n.homeCountdownSemantic(remainingSeconds),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _CountdownRingPainter(
-            progress: progress.clamp(0.0, 1.0),
-            activeColor: activeColor,
-            trackColor: trackColor,
-            strokeWidth: 3.5,
-          ),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$remainingSeconds',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: activeColor,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+    return RepaintBoundary(
+      child: Semantics(
+        label: l10n.homeCountdownSemantic(remainingSeconds),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: CustomPaint(
+            painter: _CountdownRingPainter(
+              progress: progress.clamp(0.0, 1.0),
+              activeColor: activeColor,
+              trackColor: trackColor,
+              strokeWidth: 3.5,
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$remainingSeconds',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: activeColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),

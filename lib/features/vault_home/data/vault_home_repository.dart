@@ -29,8 +29,35 @@ final class VaultHomeRepository {
   final UnixClock clock;
 
   Future<VaultHomeState> loadAccountsAndLiveOtps() async {
+    final nowUnixS = clock();
     final accounts = await bridge.listAccounts();
-    final liveOtps = await bridge.computeLiveOtps(nowUnixS: clock());
+    final liveOtps = await bridge.computeLiveOtps(nowUnixS: nowUnixS);
+    return _combine(
+      accounts: accounts,
+      liveOtps: liveOtps,
+      syncedAtUnixS: nowUnixS,
+    );
+  }
+
+  /// Recomputes live OTP codes from Rust without reloading account metadata.
+  Future<VaultHomeState> refreshLiveOtpsOnly(VaultHomeState current) async {
+    final nowUnixS = clock();
+    final liveOtps = await bridge.computeLiveOtps(nowUnixS: nowUnixS);
+    final accounts = current.items
+        .map((item) => item.account)
+        .toList(growable: false);
+    return _combine(
+      accounts: accounts,
+      liveOtps: liveOtps,
+      syncedAtUnixS: nowUnixS,
+    );
+  }
+
+  VaultHomeState _combine({
+    required List<AccountSummary> accounts,
+    required List<LiveOtp> liveOtps,
+    required int syncedAtUnixS,
+  }) {
     final otpById = <String, LiveOtp>{
       for (final otp in liveOtps) otp.accountId: otp,
     };
@@ -46,7 +73,11 @@ final class VaultHomeRepository {
     }
 
     final sortedTags = tagSet.toList()..sort();
-    return VaultHomeState(items: items, availableTags: sortedTags);
+    return VaultHomeState(
+      items: items,
+      availableTags: sortedTags,
+      syncedAtUnixS: syncedAtUnixS,
+    );
   }
 
   Future<void> copySensitiveOtp({

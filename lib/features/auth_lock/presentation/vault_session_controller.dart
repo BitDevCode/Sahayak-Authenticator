@@ -46,9 +46,13 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
     final previous = state.value;
     final (status, capability) = await _repo.loadInitialStatus();
     if (!ref.mounted) return;
+    final nextEpoch = status.isUnlocked && !(previous?.isUnlocked ?? false)
+        ? (previous?.sessionEpoch ?? 0) + 1
+        : (previous?.sessionEpoch ?? 0);
     final next = VaultSessionState.fromStatus(
       status: status,
       biometricCapability: capability,
+      sessionEpoch: nextEpoch,
       biometricKeyInvalidated: previous?.biometricKeyInvalidated ?? false,
     );
     _syncLockoutTimer(next.lockoutRemainingSeconds);
@@ -70,6 +74,7 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
         VaultSessionState.fromStatus(
           status: status,
           biometricCapability: capability,
+          sessionEpoch: (current?.sessionEpoch ?? 0) + 1,
         ),
       );
       return null;
@@ -101,6 +106,7 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
         VaultSessionState.fromStatus(
           status: status,
           biometricCapability: current.biometricCapability,
+          sessionEpoch: current.sessionEpoch + 1,
         ),
       );
       return null;
@@ -159,6 +165,7 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
           VaultSessionState.fromStatus(
             status: status,
             biometricCapability: capability,
+            sessionEpoch: current.sessionEpoch + 1,
           ),
         );
         return null;
@@ -217,6 +224,7 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
         VaultSessionState.fromStatus(
           status: status,
           biometricCapability: capability,
+          sessionEpoch: (current?.sessionEpoch ?? 0) + 1,
         ),
       );
       return null;
@@ -231,26 +239,30 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
     }
   }
 
-  /// Locks and zeroizes the Rust vault session immediately.
+  /// Immediately marks the session locked so UI timers stop and `GoRouter`
+  /// redirects to `/lock` before zeroizing Rust vault memory and clipboard.
   Future<void> lockNow() async {
-    await _repo.lockVault();
-    if (!ref.mounted) return;
     final current = state.value;
-    if (current != null) {
+    if (current != null && (current.isUnlocked || current.lastFailure != null)) {
       state = AsyncData(
         current.copyWith(isUnlocked: false, isBusy: false, clearFailure: true),
       );
     }
+    await _repo.lockVault();
   }
 
   void applyUpdatedStatus(VaultStatus status) {
     final current = state.value;
     if (current == null) return;
     _syncLockoutTimer(status.lockoutRemainingSeconds);
+    final nextEpoch = status.isUnlocked && !current.isUnlocked
+        ? current.sessionEpoch + 1
+        : current.sessionEpoch;
     state = AsyncData(
       VaultSessionState.fromStatus(
         status: status,
         biometricCapability: current.biometricCapability,
+        sessionEpoch: nextEpoch,
       ),
     );
   }

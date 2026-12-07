@@ -14,6 +14,7 @@ final class VaultSessionState {
     required this.accountCount,
     required this.lockoutRemainingSeconds,
     required this.failedAttempts,
+    this.sessionEpoch = 0,
     this.biometricKeyInvalidated = false,
     this.isBusy = false,
     this.lastFailure,
@@ -22,6 +23,7 @@ final class VaultSessionState {
   factory VaultSessionState.fromStatus({
     required VaultStatus status,
     required DeviceBiometricCapability biometricCapability,
+    int sessionEpoch = 0,
     bool biometricKeyInvalidated = false,
     AppFailure? lastFailure,
   }) => VaultSessionState(
@@ -32,6 +34,7 @@ final class VaultSessionState {
     accountCount: status.accountCount,
     lockoutRemainingSeconds: status.lockoutRemainingSeconds,
     failedAttempts: status.failedAttempts,
+    sessionEpoch: sessionEpoch,
     biometricKeyInvalidated: biometricKeyInvalidated,
     lastFailure: lastFailure,
   );
@@ -43,6 +46,7 @@ final class VaultSessionState {
   final int accountCount;
   final int lockoutRemainingSeconds;
   final int failedAttempts;
+  final int sessionEpoch;
   final bool biometricKeyInvalidated;
   final bool isBusy;
   final AppFailure? lastFailure;
@@ -63,6 +67,7 @@ final class VaultSessionState {
     int? accountCount,
     int? lockoutRemainingSeconds,
     int? failedAttempts,
+    int? sessionEpoch,
     bool? biometricKeyInvalidated,
     bool? isBusy,
     AppFailure? lastFailure,
@@ -76,6 +81,7 @@ final class VaultSessionState {
     lockoutRemainingSeconds:
         lockoutRemainingSeconds ?? this.lockoutRemainingSeconds,
     failedAttempts: failedAttempts ?? this.failedAttempts,
+    sessionEpoch: sessionEpoch ?? this.sessionEpoch,
     biometricKeyInvalidated:
         biometricKeyInvalidated ?? this.biometricKeyInvalidated,
     isBusy: isBusy ?? this.isBusy,

@@ -16,6 +16,7 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
     this.masterPassword = 'correct-horse-battery',
     this.lockoutRemainingSeconds = 0,
     this.failedAttempts = 0,
+    this.dynamicTotpCodes = false,
     List<AccountSummary>? initialAccounts,
     Map<String, LiveOtp>? initialLiveOtps,
   }) : accounts = List<AccountSummary>.of(initialAccounts ?? const []),
@@ -27,11 +28,14 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
   String masterPassword;
   int lockoutRemainingSeconds;
   int failedAttempts;
+  bool dynamicTotpCodes;
   final List<AccountSummary> accounts;
   final Map<String, LiveOtp> liveOtpsById;
 
   int lockCallCount = 0;
   int disableBiometricSlotCallCount = 0;
+  int listAccountsCallCount = 0;
+  int computeLiveOtpsCallCount = 0;
   final List<String> callLog = <String>[];
   RestorePreview nextRestorePreview = const RestorePreview(
     incomingTotal: 1,
@@ -134,16 +138,38 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
 
   @override
   Future<List<AccountSummary>> listAccounts() async {
+    listAccountsCallCount += 1;
     if (!isUnlocked) throw const VaultLockedFailure();
     return List<AccountSummary>.unmodifiable(accounts);
   }
 
   @override
   Future<List<LiveOtp>> computeLiveOtps({required int nowUnixS}) async {
+    computeLiveOtpsCallCount += 1;
     if (!isUnlocked) throw const VaultLockedFailure();
     return accounts.map((acc) {
       final preset = liveOtpsById[acc.id];
       if (preset != null) return preset;
+      if (dynamicTotpCodes &&
+          acc.otpType == VaultOtpType.totp &&
+          acc.period > 0) {
+        final step = nowUnixS ~/ acc.period;
+        final remaining = acc.period - (nowUnixS % acc.period);
+        final mod = acc.digits == 8 ? 100000000 : 1000000;
+        final raw = ((step * 7919 + 482910) % mod).toString().padLeft(
+          acc.digits,
+          '0',
+        );
+        return LiveOtp(
+          accountId: acc.id,
+          formattedCode: formatGroupedOtpCode(raw),
+          rawCode: raw,
+          periodSeconds: acc.period,
+          remainingSeconds: remaining,
+          progress: remaining / acc.period,
+          isExpiringSoon: remaining < 5,
+        );
+      }
       final raw = acc.digits == 8 ? '48291034' : '482910';
       return LiveOtp(
         accountId: acc.id,
@@ -422,12 +448,14 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
       securityLevel: 'strongbox',
     ),
     this.activeAlias = 'sahayak_bio_v1_active',
+    this.nextCameraPermissionStatus = CameraPermissionStatus.granted,
   });
 
   DeviceBiometricCapability capability;
   BiometricOutcome nextBiometricUnlockOutcome;
   BiometricOutcome nextBiometricEnableOutcome;
   String? activeAlias;
+  CameraPermissionStatus nextCameraPermissionStatus;
   Uint8List? nextSafImportBytes;
   Uint8List? nextQrImageBytes;
 
@@ -518,6 +546,12 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
 
   @override
   Future<Uint8List?> pickQrImageViaPhotoPicker() async => nextQrImageBytes;
+
+  @override
+  Future<CameraPermissionStatus> requestCameraPermission() async {
+    callLog.add('requestCameraPermission');
+    return nextCameraPermissionStatus;
+  }
 }
 
 final class FakeQrImageDecoder implements QrImageDecoder {

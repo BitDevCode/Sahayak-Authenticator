@@ -7,11 +7,34 @@ import 'package:sahayak/core/ffi/vault_models.dart';
 import 'package:sahayak/core/platform/android_security_channel.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/data/qr_image_decoder.dart';
+import 'package:sahayak/features/account_editor/presentation/widgets/qr_camera_scanner_view.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
 import 'package:sahayak/features/vault_home/presentation/widgets/countdown_ring.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_vault_bridge_client.dart';
+
+Widget _fakeQrScannerView({
+  required ValueChanged<String> onUriDetected,
+  required bool paused,
+  required QrScannerChromeBuilder chromeBuilder,
+}) => Builder(
+  builder: (context) => Stack(
+    key: const Key('fake_qr_scanner_viewfinder'),
+    fit: StackFit.expand,
+    children: [
+      const ColoredBox(color: Colors.black),
+      chromeBuilder(
+        context,
+        IconButton.filledTonal(
+          key: const Key('scanner_torch_button'),
+          onPressed: () {},
+          icon: const Icon(Icons.flash_off),
+        ),
+      ),
+    ],
+  ),
+);
 
 void main() {
   Future<void> pumpApp(
@@ -20,6 +43,7 @@ void main() {
     required FakeAndroidSecurityChannel security,
     double textScale = 1.0,
     Map<String, Object> initialPrefs = const {},
+    int Function()? clock,
   }) async {
     SharedPreferences.setMockInitialValues(initialPrefs);
     final prefs = await SharedPreferences.getInstance();
@@ -41,7 +65,8 @@ void main() {
           vaultBridgeClientProvider.overrideWithValue(bridge),
           androidSecurityChannelProvider.overrideWithValue(security),
           qrImageDecoderProvider.overrideWithValue(FakeQrImageDecoder()),
-          unixClockProvider.overrideWithValue(() => 1765000000),
+          qrScannerViewBuilderProvider.overrideWithValue(_fakeQrScannerView),
+          unixClockProvider.overrideWithValue(clock ?? () => 1765000000),
         ],
         child: const SahayakApp(),
       ),
@@ -215,7 +240,7 @@ void main() {
   );
 
   testWidgets(
-    'Add Account modal validates Base32 live and saves manual account',
+    'Add Account opens full-screen QR scanner by default and supports Enter manually Base32 entry',
     (tester) async {
       final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
       final security = FakeAndroidSecurityChannel();
@@ -223,6 +248,23 @@ void main() {
       await pumpApp(tester, bridge: bridge, security: security);
 
       await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
+
+      // Full-screen QR scanner opens directly with Back, Torch, QR image, and Enter manually.
+      expect(
+        find.byKey(const Key('fake_qr_scanner_viewfinder')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('scanner_back_button')), findsOneWidget);
+      expect(find.byKey(const Key('scanner_torch_button')), findsOneWidget);
+      expect(find.byKey(const Key('scanner_qr_image_button')), findsOneWidget);
+      expect(
+        find.byKey(const Key('scanner_enter_manual_button')),
+        findsOneWidget,
+      );
+
+      // Open Manual Base32 entry sheet from the bottom dock.
+      await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -255,6 +297,169 @@ void main() {
 
       expect(bridge.accounts.length, 1);
       expect(find.text('Fastmail'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'QR scanner shows optional camera fallback when permission denied while keeping QR image and Enter manually accessible',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final security = FakeAndroidSecurityChannel(
+        nextCameraPermissionStatus: CameraPermissionStatus.denied,
+      );
+
+      await pumpApp(tester, bridge: bridge, security: security);
+
+      await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('scanner_permission_empty_state')),
+        findsOneWidget,
+      );
+      expect(find.text('Camera access is off'), findsOneWidget);
+      expect(
+        find.byKey(const Key('scanner_retry_camera_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('scanner_qr_image_button')), findsOneWidget);
+      expect(
+        find.byKey(const Key('scanner_enter_manual_button')),
+        findsOneWidget,
+      );
+
+      // User is never trapped: Enter manually still works immediately.
+      await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('editor_issuer_field')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Unlock -> Tap Lock -> Re-unlock -> Advance clock across TOTP step shows zero VaultLockedFailure errors and updates code and countdown',
+    (tester) async {
+      // 1765000018 % 30 == 28 -> 2 seconds remaining before rollover at 1765000020.
+      var nowUnixS = 1765000018;
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        dynamicTotpCodes: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-1',
+            issuer: 'GitHub',
+            accountName: 'bitdevcode@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: ['Work'],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+
+      await pumpApp(
+        tester,
+        bridge: bridge,
+        security: security,
+        clock: () => nowUnixS,
+      );
+
+      // 1. Initial unlock via LockScreen.
+      await tester.enterText(
+        find.byKey(const Key('lock_password_field')),
+        'correct-horse-battery',
+      );
+      await tester.tap(find.byKey(const Key('lock_unlock_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('GitHub'), findsOneWidget);
+      expect(find.text('Unlock your vault first.'), findsNothing);
+      final initialCode = tester
+          .widget<Text>(find.byKey(const Key('otp_code_acc-1')))
+          .data!;
+      expect(
+        tester
+            .widget<OtpCountdownRing>(
+              find.byKey(const Key('countdown_ring_acc-1')),
+            )
+            .remainingSeconds,
+        2,
+      );
+
+      // AppLifecycleState.inactive alone (e.g. biometric/camera dialog) must NOT lock.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(find.text('GitHub'), findsOneWidget);
+
+      // 2. Tap manual Lock button in AppBar -> routes immediately to LockScreen.
+      await tester.tap(find.byKey(const Key('home_lock_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
+      expect(find.text('Unlock your vault first.'), findsNothing);
+
+      // 3. Re-unlock with master password -> zero "Unlock your vault first." errors.
+      await tester.enterText(
+        find.byKey(const Key('lock_password_field')),
+        'correct-horse-battery',
+      );
+      await tester.tap(find.byKey(const Key('lock_unlock_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('GitHub'), findsOneWidget);
+      expect(find.text('Unlock your vault first.'), findsNothing);
+      expect(
+        tester
+            .widget<OtpCountdownRing>(
+              find.byKey(const Key('countdown_ring_acc-1')),
+            )
+            .remainingSeconds,
+        2,
+      );
+
+      final otpCallsAfterReunlock = bridge.computeLiveOtpsCallCount;
+
+      // 4. Advance clock 1s inside current TOTP step -> pure-Dart countdown updates to 1s with zero FFI calls.
+      nowUnixS = 1765000019;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<OtpCountdownRing>(
+              find.byKey(const Key('countdown_ring_acc-1')),
+            )
+            .remainingSeconds,
+        1,
+      );
+      expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock);
+
+      // 5. Advance clock across 30s TOTP boundary -> Rust refreshes OTP code & countdown resets to 30s.
+      nowUnixS = 1765000020;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock + 1);
+      expect(
+        tester
+            .widget<OtpCountdownRing>(
+              find.byKey(const Key('countdown_ring_acc-1')),
+            )
+            .remainingSeconds,
+        30,
+      );
+      final rolledOverCode = tester
+          .widget<Text>(find.byKey(const Key('otp_code_acc-1')))
+          .data!;
+      expect(rolledOverCode, isNot(initialCode));
+
+      // 6. Backgrounding via AppLifecycleState.paused triggers auto-lock back to LockScreen.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
     },
   );
 }

@@ -1,7 +1,12 @@
 package io.github.bitdevcode.sahayak
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -22,6 +27,8 @@ class MainActivity : FlutterFragmentActivity() {
     private lateinit var keystoreBiometricManager: KeystoreBiometricManager
     private lateinit var sensitiveClipboardManager: SensitiveClipboardManager
     private lateinit var safDocumentManager: SafDocumentManager
+    private lateinit var cameraPermissionLauncher: ActivityResultLauncher<String>
+    private var pendingCameraPermissionResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +46,13 @@ class MainActivity : FlutterFragmentActivity() {
             clipboardAdapter = AndroidClipboardAdapter(applicationContext),
         )
         safDocumentManager = SafDocumentManager(activity = this)
+        cameraPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            val pending = pendingCameraPermissionResult
+            pendingCameraPermissionResult = null
+            pending?.success(if (granted) "granted" else "denied")
+        }
 
         val initStatus = RustBioJni.initAndroidRuntime(backoffMacManager)
         check(initStatus == RustBioJni.STATUS_OK) {
@@ -58,6 +72,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (::safDocumentManager.isInitialized) {
             safDocumentManager.shutdown()
         }
+        pendingCameraPermissionResult = null
         super.onDestroy()
     }
 
@@ -80,8 +95,30 @@ class MainActivity : FlutterFragmentActivity() {
             "exportBackupViaSaf" -> handleExportBackupViaSaf(call, result)
             "importBackupViaSaf" -> handleImportBackupViaSaf(result)
             "pickQrImageViaPhotoPicker" -> handlePickQrImageViaPhotoPicker(result)
+            "requestCameraPermission" -> handleRequestCameraPermission(result)
             else -> result.notImplemented()
         }
+    }
+
+    private fun handleRequestCameraPermission(result: MethodChannel.Result) {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            result.success("unavailable")
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            result.success("granted")
+            return
+        }
+        if (pendingCameraPermissionResult != null) {
+            result.success("denied")
+            return
+        }
+        pendingCameraPermissionResult = result
+        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
     private fun handleSetFlagSecure(call: MethodCall, result: MethodChannel.Result) {

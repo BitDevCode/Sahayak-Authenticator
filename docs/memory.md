@@ -10,7 +10,8 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
 - **Slice 1 (`rust/core/` — `sahayak-core`)**: **Complete** — Verification Gate 1 is 100% green on GitHub Actions (`cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo audit`).
 - **Slice 2 (`rust/bridge/` + Android Kotlin Security Bridge)**: **Complete** — Verification Gate 2 is 100% green on GitHub Actions (workspace Rust checks + `aarch64-linux-android` NDK JNI cross-check).
 - **Slice 3 (5-Screen Material 3 Flutter UI, Riverpod 3, `flutter_zxing`, SAF & l10n)**: **Complete** — Verification Gate 3 is 100% green across `rust-ci.yml`, `flutter-ci.yml` (`flutter-verify` + `:app:testDebugUnitTest`).
-- **Slice 4 (Reproducible Release APK, F-Droid Purity Audit, Final Docs & `v1.0.0` Readiness)**: **Implemented** — Pending Verification Gate 4 CI run (`android-fdroid-audit.yml`).
+- **Slice 4 (Reproducible Release APK, F-Droid Purity Audit, Final Docs & `v1.0.0` Readiness)**: **Complete** — Verification Gate 4 green on GitHub Actions including FRB codegen-before-`cargo-ndk` build order and `llvm-nm` exported symbol verification.
+- **Pass A (Stability, 32-Bit Performance, Native Splash & Full-Screen QR Scanner)**: **Complete** — Lock/re-unlock lifecycle hardened, pure-Dart isolated countdown rings implemented, pure-XML API 26–36 native splash screen added, and `+ Add account` upgraded to a full-screen QR scanner with camera-denied fallback.
 
 ---
 
@@ -101,4 +102,13 @@ This document is the canonical decision log for **Sahayak** (`.sahayak`), captur
   - **Conditional Release Signing**: `android/app/build.gradle.kts` reads signing credentials exclusively from environment variables (`SAHAYAK_KEYSTORE_PATH`, `SAHAYAK_KEYSTORE_PASSWORD`, `SAHAYAK_KEY_ALIAS`, `SAHAYAK_KEY_PASSWORD`) or untracked `android/key.properties`. When absent, `release` remains unsigned so F-Droid build servers compile cleanly from source with zero proprietary signing stubs.
   - **Split-Per-ABI Guard**: `defaultConfig.ndk.abiFilters` is skipped when `-Psplit-per-abi` is passed by Flutter so AGP `splits.abi` builds all three ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) cleanly without configuration conflict.
   - **Automated Binary Purity Gate (`.github/workflows/android-fdroid-audit.yml`)**: Every release APK build verifies `aapt2` permission allowlist/denylist, `minSdkVersion == 26`, `android:allowBackup == false`, `libsahayak_bridge.so` presence per ABI, and `dexdump` zero-proprietary-SDK class descriptors (`gms`, `firebase`, `mlkit`, `facebook`, `sentry`, `mixpanel`), emitting `SHA256SUMS.txt`.
+
+### ADR-012: Pass A — Strict Lock/Re-unlock Lifecycle, Pure-Dart Isolated TOTP Ticker, Native XML Splash & Full-Screen QR Scanner
+- **Status**: Locked & Implemented (Pass A)
+- **Decision**:
+  - **Monotonic `sessionEpoch` & Lock Teardown Ordering**: `VaultSessionState` tracks an incrementing `sessionEpoch` on every unlock. Locking (`lockAndPurgeUnlockedProviders` / `lockAndPurgeWithRef`) synchronously cancels `totpClockProvider`, halts `VaultHomeController` in-flight callbacks, purges search/tag/reveal/editor state, flips `isUnlocked = false` synchronously (routing immediately to `/lock`), and only then zeroizes Rust session memory. `VaultLifecycleObserver` locks on `paused`/`hidden`, explicitly ignores `inactive` alone (biometric/camera dialogs), and resyncs the clock on `resumed`.
+  - **Zero-Lag Pure-Dart Countdown & Rollover-Only FFI**: `totpClockProvider` emits 1-second wall-clock ticks purely in Dart while unlocked. Each `OtpCountdownRing` is wrapped in a `RepaintBoundary` inside an isolated leaf `ConsumerWidget` (`_LiveTotpCountdownBadge`), and `_OtpCodeDisplay` watches only `.select(...isExpiringSoon)`. Rust FFI (`refreshLiveOtpsOnly`) is invoked strictly when a TOTP period boundary rolls over (or on account mutation/HOTP increment), eliminating 32-bit `armeabi-v7a` jank.
+  - **Zero-Dependency Native Android Splash**: Pure XML drawables (`ic_splash_logo.xml`, `launch_background.xml` light/dark/v21) and API 31+ `windowSplashScreen*` styles eliminate cold-launch black screens without adding third-party packages.
+  - **Full-Screen QR Scanner Default (`/vault/add`)**: Tapping `+ Add account` navigates directly to `AddAccountScannerScreen` (outside `ShellRoute`), requesting runtime `CAMERA` permission on-demand via `MainActivity` (`ActivityResultContracts.RequestPermission`), providing Back + `TorchButton` + **QR image** (Android Photo Picker) + **Enter manually** (`AccountEditorSheet`), and rendering an accessible optional-camera fallback when permission is denied or hardware is unavailable.
+
 

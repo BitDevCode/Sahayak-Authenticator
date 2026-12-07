@@ -4,6 +4,8 @@ import 'package:sahayak/core/errors/app_failure.dart';
 
 enum DeviceBiometricCapability { available, noneEnrolled, unavailable }
 
+enum CameraPermissionStatus { granted, denied, unavailable }
+
 enum BiometricOutcomeStatus {
   success,
   keyInvalidated,
@@ -71,6 +73,8 @@ abstract interface class AndroidSecurityChannel {
   Future<Uint8List?> importBackupViaSaf();
 
   Future<Uint8List?> pickQrImageViaPhotoPicker();
+
+  Future<CameraPermissionStatus> requestCameraPermission();
 }
 
 /// Production `MethodChannel` implementation talking to Kotlin security services.
@@ -274,6 +278,24 @@ final class MethodChannelAndroidSecurity implements AndroidSecurityChannel {
       throw _mapSafPlatformException(ex);
     } on MissingPluginException {
       return null;
+    }
+  }
+
+  @override
+  Future<CameraPermissionStatus> requestCameraPermission() async {
+    try {
+      final raw = await _channel.invokeMethod<String>(
+        'requestCameraPermission',
+      );
+      return switch (raw) {
+        'granted' => CameraPermissionStatus.granted,
+        'denied' => CameraPermissionStatus.denied,
+        _ => CameraPermissionStatus.unavailable,
+      };
+    } on MissingPluginException {
+      return CameraPermissionStatus.unavailable;
+    } on PlatformException {
+      return CameraPermissionStatus.unavailable;
     }
   }
 

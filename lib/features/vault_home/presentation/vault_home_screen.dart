@@ -1,11 +1,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_sheet.dart';
-import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
 import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
 import 'package:sahayak/features/settings_backup/presentation/app_preferences_controller.dart';
 import 'package:sahayak/features/vault_home/domain/vault_home_state.dart';
@@ -48,9 +49,9 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
       ..showSnackBar(SnackBar(content: Text(l10n.homeCodeCopiedSnackbar)));
   }
 
-  Future<void> _openAddSheet() async {
+  Future<void> _openAddScanner() async {
     final l10n = AppLocalizations.of(context);
-    final added = await AccountEditorSheet.show(context);
+    final added = await context.push<bool>('/vault/add');
     if (!mounted || added != true) return;
     ScaffoldMessenger.of(
       context,
@@ -166,13 +167,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
     ).showSnackBar(SnackBar(content: Text(l10n.homeAccountDeletedSnackbar)));
   }
 
-  Future<void> _lockVaultNow() async {
-    ref.invalidate(vaultHomeControllerProvider);
-    ref.invalidate(searchQueryProvider);
-    ref.invalidate(selectedTagProvider);
-    ref.invalidate(revealedAccountIdsProvider);
-    await ref.read(vaultSessionProvider.notifier).lockNow();
-  }
+  Future<void> _lockVaultNow() => lockAndPurgeWithRef(ref);
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +212,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('home_add_account_fab'),
-        onPressed: _openAddSheet,
+        onPressed: _openAddScanner,
         icon: const Icon(Icons.add),
         label: Text(l10n.actionAddAccount),
       ),
@@ -356,6 +351,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                                     !revealedIds.contains(item.account.id);
                                 return AccountOtpCard(
                                   item: item,
+                                  syncedAtUnixS: homeState.syncedAtUnixS,
                                   isMasked: isMasked,
                                   compact: compact,
                                   onTap: () => _onCardTap(item, isMasked),
@@ -392,6 +388,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                                   !revealedIds.contains(item.account.id);
                               return AccountOtpCard(
                                 item: item,
+                                syncedAtUnixS: homeState.syncedAtUnixS,
                                 isMasked: isMasked,
                                 compact: compact,
                                 onTap: () => _onCardTap(item, isMasked),

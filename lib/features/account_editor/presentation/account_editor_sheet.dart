@@ -4,13 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_controller.dart';
-import 'package:sahayak/features/account_editor/presentation/widgets/qr_camera_scanner_view.dart';
 import 'package:sahayak/l10n/generated/app_localizations.dart';
 
-enum _AddMethodTab { manual, scanQr, importImage }
-
-/// Screen 4 — Modal bottom sheet for adding (QR Scan / QR Image / Manual Base32)
-/// or editing non-secret account metadata.
+/// Screen 4 — Modal bottom sheet for manual Base32 account entry or editing
+/// non-secret account metadata.
 class AccountEditorSheet extends ConsumerStatefulWidget {
   const AccountEditorSheet({this.editingAccount, super.key});
 
@@ -40,13 +37,11 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
   final _periodController = TextEditingController(text: '30');
   final _counterController = TextEditingController(text: '0');
 
-  _AddMethodTab _selectedTab = _AddMethodTab.manual;
   VaultOtpType _otpType = VaultOtpType.totp;
   VaultHashAlgorithm _algorithm = VaultHashAlgorithm.sha1;
   int _digits = 6;
   bool _showAdvanced = false;
   bool _pinned = false;
-  String? _pendingUriToConfirm;
 
   bool get _isEditing => widget.editingAccount != null;
 
@@ -70,7 +65,6 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
   @override
   void dispose() {
     _secretController.clear();
-    _pendingUriToConfirm = null;
     _issuerController.dispose();
     _accountNameController.dispose();
     _secretController.dispose();
@@ -86,39 +80,6 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       .where((t) => t.isNotEmpty)
       .toSet()
       .toList(growable: false);
-
-  Future<void> _handleUriDetected(String rawUri) async {
-    final preview = await ref
-        .read(accountEditorControllerProvider.notifier)
-        .previewScannedUri(rawUri);
-    if (!mounted) return;
-    if (preview != null) {
-      setState(() => _pendingUriToConfirm = rawUri);
-    }
-  }
-
-  Future<void> _handlePickQrImage() async {
-    final decodedUri = await ref
-        .read(accountEditorControllerProvider.notifier)
-        .pickAndDecodeQrImage();
-    if (!mounted) return;
-    if (decodedUri != null) {
-      setState(() => _pendingUriToConfirm = decodedUri);
-    }
-  }
-
-  Future<void> _confirmSaveScannedUri() async {
-    final uri = _pendingUriToConfirm;
-    if (uri == null) return;
-    _pendingUriToConfirm = null;
-    final saved = await ref
-        .read(accountEditorControllerProvider.notifier)
-        .saveFromUri(uri);
-    if (!mounted) return;
-    if (saved != null) {
-      Navigator.of(context).pop(true);
-    }
-  }
 
   Future<void> _submitManualOrEdit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -193,37 +154,6 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
               style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: AppSpacing.s16),
-            if (!_isEditing) ...[
-              SegmentedButton<_AddMethodTab>(
-                key: const Key('editor_method_tabs'),
-                segments: [
-                  ButtonSegment(
-                    value: _AddMethodTab.manual,
-                    label: Text(l10n.editorTabManual),
-                    icon: const Icon(Icons.keyboard_outlined),
-                  ),
-                  ButtonSegment(
-                    value: _AddMethodTab.scanQr,
-                    label: Text(l10n.editorTabScanQr),
-                    icon: const Icon(Icons.qr_code_scanner_outlined),
-                  ),
-                  ButtonSegment(
-                    value: _AddMethodTab.importImage,
-                    label: Text(l10n.editorTabImportImage),
-                    icon: const Icon(Icons.photo_library_outlined),
-                  ),
-                ],
-                selected: {_selectedTab},
-                onSelectionChanged: (selection) {
-                  setState(() {
-                    _selectedTab = selection.first;
-                    _pendingUriToConfirm = null;
-                  });
-                  ref.read(accountEditorControllerProvider.notifier).reset();
-                },
-              ),
-              const SizedBox(height: AppSpacing.s16),
-            ],
             if (editorState.failure != null) ...[
               Card(
                 color: colorScheme.errorContainer,
@@ -239,145 +169,14 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
               ),
               const SizedBox(height: AppSpacing.s16),
             ],
-            if (!_isEditing &&
-                editorState.scannedPreview != null &&
-                _pendingUriToConfirm != null)
-              _buildScannedPreviewCard(
-                context: context,
-                l10n: l10n,
-                preview: editorState.scannedPreview!,
-                isSubmitting: editorState.isSubmitting,
-              )
-            else if (!_isEditing && _selectedTab == _AddMethodTab.scanQr)
-              QrCameraScannerView(onUriDetected: _handleUriDetected)
-            else if (!_isEditing && _selectedTab == _AddMethodTab.importImage)
-              _buildImportQrImageView(
-                context: context,
-                l10n: l10n,
-                isSubmitting: editorState.isSubmitting,
-              )
-            else
-              _buildManualOrEditForm(
-                context: context,
-                l10n: l10n,
-                editorState: editorState,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildScannedPreviewCard({
-    required BuildContext context,
-    required AppLocalizations l10n,
-    required ParsedOtpUriPreview preview,
-    required bool isSubmitting,
-  }) {
-    final theme = Theme.of(context);
-    final otpLabel = preview.otpType == VaultOtpType.totp ? 'TOTP' : 'HOTP';
-    final algoLabel = switch (preview.algorithm) {
-      VaultHashAlgorithm.sha1 => 'SHA-1',
-      VaultHashAlgorithm.sha256 => 'SHA-256',
-      VaultHashAlgorithm.sha512 => 'SHA-512',
-    };
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.editorScannedPreviewTitle,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.s12),
-            Text(preview.issuer, style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.s4),
-            Text(preview.accountName, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: AppSpacing.s8),
-            Text(
-              l10n.editorScannedPreviewSubtitle(
-                otpLabel,
-                algoLabel,
-                preview.digits,
-              ),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.s16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: isSubmitting
-                        ? null
-                        : () {
-                            setState(() => _pendingUriToConfirm = null);
-                            ref
-                                .read(accountEditorControllerProvider.notifier)
-                                .reset();
-                          },
-                    child: Text(l10n.actionCancel),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.s12),
-                Expanded(
-                  child: FilledButton(
-                    key: const Key('editor_confirm_scanned_button'),
-                    onPressed: isSubmitting ? null : _confirmSaveScannedUri,
-                    child: Text(l10n.editorSaveAccountButton),
-                  ),
-                ),
-              ],
+            _buildManualOrEditForm(
+              context: context,
+              l10n: l10n,
+              editorState: editorState,
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildImportQrImageView({
-    required BuildContext context,
-    required AppLocalizations l10n,
-    required bool isSubmitting,
-  }) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.s24),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.photo_library_outlined,
-                  size: AppSpacing.s48,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: AppSpacing.s12),
-                Text(
-                  l10n.editorImportImageHint,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s16),
-                FilledButton.icon(
-                  key: const Key('editor_pick_qr_image_button'),
-                  onPressed: isSubmitting ? null : _handlePickQrImage,
-                  icon: const Icon(Icons.image_search_outlined),
-                  label: Text(l10n.editorImportImageButton),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 

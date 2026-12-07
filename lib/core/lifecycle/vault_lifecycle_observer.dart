@@ -9,10 +9,14 @@ import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
 import 'package:sahayak/features/settings_backup/presentation/app_preferences_controller.dart';
 import 'package:sahayak/features/vault_home/presentation/vault_home_controller.dart';
 
-/// Deterministic helper that locks Rust vault memory and invalidates every
-/// unlocked Riverpod provider holding display metadata or transient filters.
+/// Strict teardown helper that:
+/// 1. Stops all OTP countdown timers and in-flight refresh callbacks FIRST.
+/// 2. Purges transient UI filters, revealed IDs, and editor state.
+/// 3. Marks the session locked (routing to `/lock` immediately) and zeroizes
+///    Rust vault memory + sensitive clipboard.
 Future<void> lockAndPurgeUnlockedProviders(ProviderContainer container) async {
-  container.invalidate(vaultHomeControllerProvider);
+  container.read(totpClockProvider.notifier).stopNow();
+  container.read(vaultHomeControllerProvider.notifier).stopAndClearForLock();
   container.invalidate(searchQueryProvider);
   container.invalidate(selectedTagProvider);
   container.invalidate(revealedAccountIdsProvider);
@@ -20,9 +24,25 @@ Future<void> lockAndPurgeUnlockedProviders(ProviderContainer container) async {
   await container.read(vaultSessionProvider.notifier).lockNow();
 }
 
-/// Observes `AppLifecycleState.paused` and configurable inactivity timeouts to
-/// immediately zeroize Rust vault memory, purge unlocked Riverpod providers,
-/// and redirect to the Lock Screen via `GoRouter`.
+/// Widget-scoped helper mirroring [lockAndPurgeUnlockedProviders] for manual
+/// lock buttons and lifecycle auto-lock.
+Future<void> lockAndPurgeWithRef(WidgetRef ref) async {
+  ref.read(totpClockProvider.notifier).stopNow();
+  ref.read(vaultHomeControllerProvider.notifier).stopAndClearForLock();
+  ref.invalidate(searchQueryProvider);
+  ref.invalidate(selectedTagProvider);
+  ref.invalidate(revealedAccountIdsProvider);
+  ref.invalidate(accountEditorControllerProvider);
+  await ref.read(vaultSessionProvider.notifier).lockNow();
+}
+
+/// Observes `AppLifecycleState.paused` / `AppLifecycleState.hidden` and
+/// configurable inactivity timeouts to immediately stop OTP timers, purge
+/// unlocked Riverpod state, zeroize Rust vault memory, and redirect to `/lock`.
+///
+/// Explicitly ignores `AppLifecycleState.inactive` alone so Android system
+/// overlays (biometric prompts, camera permission dialogs, notification shade)
+/// never trigger false lockouts while `FLAG_SECURE` remains active.
 class VaultLifecycleObserver extends ConsumerStatefulWidget {
   const VaultLifecycleObserver({required this.child, super.key});
 
@@ -52,9 +72,15 @@ class _VaultLifecycleObserverState extends ConsumerState<VaultLifecycleObserver>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       _inactivityTimer?.cancel();
       unawaited(_lockAndPurge());
+    } else if (state == AppLifecycleState.resumed) {
+      final isUnlocked = ref.read(vaultSessionProvider).value?.isUnlocked;
+      if (isUnlocked == true) {
+        ref.read(totpClockProvider.notifier).syncNow();
+      }
     }
   }
 
@@ -73,12 +99,7 @@ class _VaultLifecycleObserverState extends ConsumerState<VaultLifecycleObserver>
   Future<void> _lockAndPurge() async {
     final session = ref.read(vaultSessionProvider).value;
     if (session == null || !session.isUnlocked) return;
-    ref.invalidate(vaultHomeControllerProvider);
-    ref.invalidate(searchQueryProvider);
-    ref.invalidate(selectedTagProvider);
-    ref.invalidate(revealedAccountIdsProvider);
-    ref.invalidate(accountEditorControllerProvider);
-    await ref.read(vaultSessionProvider.notifier).lockNow();
+    await lockAndPurgeWithRef(ref);
   }
 
   @override

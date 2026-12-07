@@ -26,6 +26,7 @@ void main() {
     required FakeVaultBridgeClient bridge,
     required FakeAndroidSecurityChannel security,
     FakeQrImageDecoder? qrDecoder,
+    int Function()? clock,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -44,7 +45,7 @@ void main() {
         qrImageDecoderProvider.overrideWithValue(
           qrDecoder ?? FakeQrImageDecoder(),
         ),
-        unixClockProvider.overrideWithValue(() => 1765000000),
+        unixClockProvider.overrideWithValue(clock ?? () => 1765000000),
       ],
     );
   }
@@ -75,6 +76,66 @@ void main() {
       expect(formatBackoffDuration(45), '45s');
       expect(formatBackoffDuration(125), '2m 05s');
     });
+
+    test(
+      'computeTotpCountdown counts down in pure Dart and detects period rollover',
+      () {
+        const syncedOtp = LiveOtp(
+          accountId: 'a1',
+          formattedCode: '482 910',
+          rawCode: '482910',
+          periodSeconds: 30,
+          remainingSeconds: 6,
+          progress: 6 / 30,
+          isExpiringSoon: false,
+        );
+        // 1765000014 % 30 == 24 -> 6s remaining.
+        const syncedAt = 1765000014;
+
+        final atSync = computeTotpCountdown(
+          liveOtp: syncedOtp,
+          periodSeconds: 30,
+          syncedAtUnixS: syncedAt,
+          nowUnixS: syncedAt,
+        );
+        expect(atSync.remainingSeconds, 6);
+        expect(atSync.isExpiringSoon, isFalse);
+
+        final twoSecondsLater = computeTotpCountdown(
+          liveOtp: syncedOtp,
+          periodSeconds: 30,
+          syncedAtUnixS: syncedAt,
+          nowUnixS: syncedAt + 2,
+        );
+        expect(twoSecondsLater.remainingSeconds, 4);
+        expect(twoSecondsLater.isExpiringSoon, isTrue);
+
+        const state = VaultHomeState(
+          items: [
+            AccountOtpView(
+              account: AccountSummary(
+                id: 'a1',
+                issuer: 'GitHub',
+                accountName: 'bitdevcode',
+                otpType: VaultOtpType.totp,
+                algorithm: VaultHashAlgorithm.sha1,
+                digits: 6,
+                period: 30,
+                counter: 0,
+                tags: [],
+                pinned: false,
+                updatedAt: syncedAt,
+              ),
+              liveOtp: syncedOtp,
+            ),
+          ],
+          availableTags: [],
+          syncedAtUnixS: syncedAt,
+        );
+        expect(state.needsOtpRolloverRefresh(syncedAt + 5), isFalse);
+        expect(state.needsOtpRolloverRefresh(syncedAt + 6), isTrue);
+      },
+    );
   });
 
   group('VaultSessionController & lifecycle lock', () {
@@ -186,6 +247,98 @@ void main() {
         expect(container.read(searchQueryProvider), isEmpty);
         expect(container.read(selectedTagProvider), isNull);
         expect(container.read(revealedAccountIdsProvider), isEmpty);
+      },
+    );
+
+    test(
+      'Unlock -> Lock -> Re-unlock -> TOTP rollover succeeds with zero VaultLockedFailure and zero intermediate FFI calls',
+      () async {
+        // 1765000018 % 30 == 28 -> 2 seconds remaining before step rollover at 1765000020.
+        var nowUnixS = 1765000018;
+        final bridge = FakeVaultBridgeClient(
+          exists: true,
+          dynamicTotpCodes: true,
+          initialAccounts: const [
+            AccountSummary(
+              id: 'a1',
+              issuer: 'GitHub',
+              accountName: 'bitdevcode',
+              otpType: VaultOtpType.totp,
+              algorithm: VaultHashAlgorithm.sha1,
+              digits: 6,
+              period: 30,
+              counter: 0,
+              tags: ['Work'],
+              pinned: false,
+              updatedAt: 1765000000,
+            ),
+          ],
+        );
+        final security = FakeAndroidSecurityChannel();
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+          clock: () => nowUnixS,
+        );
+        addTearDown(container.dispose);
+
+        // Keep providers subscribed like a mounted widget tree.
+        final homeSub = container.listen(vaultHomeControllerProvider, (_, _) {});
+        final clockSub = container.listen(totpClockProvider, (_, _) {});
+        addTearDown(homeSub.close);
+        addTearDown(clockSub.close);
+
+        await container.read(vaultSessionProvider.future);
+        final sessionNotifier = container.read(vaultSessionProvider.notifier);
+
+        // 1. Initial unlock.
+        expect(
+          await sessionNotifier.unlockWithPassword('correct-horse-battery'),
+          isNull,
+        );
+        final firstHome = await container.read(
+          vaultHomeControllerProvider.future,
+        );
+        final initialCode = firstHome.items.single.liveOtp.rawCode;
+        expect(firstHome.items.single.liveOtp.remainingSeconds, 2);
+
+        // 2. Lock vault via strict teardown helper.
+        await lockAndPurgeUnlockedProviders(container);
+        expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+        expect(container.read(vaultHomeControllerProvider).hasError, isFalse);
+
+        // 3. Re-unlock with password and verify zero VaultLockedFailure errors.
+        expect(
+          await sessionNotifier.unlockWithPassword('correct-horse-battery'),
+          isNull,
+        );
+        final secondHome = await container.read(
+          vaultHomeControllerProvider.future,
+        );
+        expect(container.read(vaultHomeControllerProvider).hasError, isFalse);
+        expect(secondHome.items.single.liveOtp.rawCode, initialCode);
+
+        final listCallsAfterReunlock = bridge.listAccountsCallCount;
+        final otpCallsAfterReunlock = bridge.computeLiveOtpsCallCount;
+
+        // 4. Advance 1s inside the same TOTP step: zero Rust FFI calls.
+        nowUnixS = 1765000019;
+        container.read(totpClockProvider.notifier).syncNow();
+        await Future<void>.delayed(Duration.zero);
+        expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock);
+        expect(bridge.listAccountsCallCount, listCallsAfterReunlock);
+
+        // 5. Advance across the 30s TOTP boundary: refreshes live OTPs only.
+        nowUnixS = 1765000020;
+        container.read(totpClockProvider.notifier).syncNow();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock + 1);
+        expect(bridge.listAccountsCallCount, listCallsAfterReunlock);
+
+        final rolledOver = container.read(vaultHomeControllerProvider).value!;
+        expect(rolledOver.items.single.liveOtp.rawCode, isNot(initialCode));
+        expect(rolledOver.items.single.liveOtp.remainingSeconds, 30);
       },
     );
   });

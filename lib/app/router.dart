@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahayak/app/adaptive_shell.dart';
+import 'package:sahayak/features/account_editor/presentation/add_account_scanner_screen.dart';
 import 'package:sahayak/features/auth_lock/domain/vault_session_state.dart';
 import 'package:sahayak/features/auth_lock/presentation/lock_screen.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
@@ -56,6 +57,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const VaultSetupScreen(),
       ),
       GoRoute(path: '/lock', builder: (context, state) => const LockScreen()),
+      GoRoute(
+        path: '/vault/add',
+        builder: (context, state) => const AddAccountScannerScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             AdaptiveShell(currentLocation: state.matchedLocation, child: child),

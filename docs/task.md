@@ -64,4 +64,24 @@
 - [x] Add `.github/workflows/android-fdroid-audit.yml` building 3-ABI `cargo-ndk` libraries (`arm64-v8a`, `armeabi-v7a`, `x86_64`), split release APKs, strict `aapt2` permission allowlist / `minSdk == 26` / `allowBackup == false` checks, `dexdump` zero-proprietary-SDK verification, `SHA256SUMS.txt`, and `actions/upload-artifact@v7`.
 - [x] Complete root legal & security documentation (`LICENSE` GPL-3.0, `CRYPTOGRAPHY.md`, `SECURITY.md`, updated `README.md`) and full 7-Document Standard (`docs/PRD.md`, `docs/Design-System.md`, `docs/Architecture.md`, `docs/Agents.md`, `docs/rules.md`, `docs/task.md`, `docs/memory.md`).
 - [x] Create F-Droid Fastlane metadata (`fastlane/metadata/android/en-US/`) and reproducible F-Droid build recipe (`fdroid/io.github.bitdevcode.sahayak.yml`).
-- [ ] **Verification Gate 4**: `rust-ci.yml`, `flutter-ci.yml`, and `android-fdroid-audit.yml` all green on GitHub Actions prior to tagging `v1.0.0`.
+- [x] **Verification Gate 4**: `rust-ci.yml`, `flutter-ci.yml`, and `android-fdroid-audit.yml` (including FRB codegen-before-`cargo-ndk` build order and `llvm-nm` symbol export gates) green on GitHub Actions.
+
+---
+
+## Pass A — Stability, 32-Bit Performance, Native Splash & Full-Screen QR Scanner — COMPLETE
+
+- [x] **Fix Lock → Re-unlock `"Unlock your vault first"` Error & Frozen Timer Bug**:
+  - Enforced strict teardown order (`totpClockProvider.notifier.stopNow()` + `vaultHomeControllerProvider.notifier.stopAndClearForLock()` → purge filters/editor → synchronous `isUnlocked = false` transition → Rust `lockVault()` zeroization).
+  - Tracked monotonic `sessionEpoch` on `VaultSessionState` so `VaultHomeController` and `TotpClockNotifier` rebuild cleanly on every unlock; ignored `AppLifecycleState.inactive` alone (biometric/camera dialogs) while locking on `paused`/`hidden` and syncing clock on `resumed`.
+  - Guarded in-flight OTP callbacks so unexpected `VaultLockedFailure` silently locks/redirects instead of latching an error onto the next session.
+- [x] **Eliminate 32-Bit CPU/UI Thread Lag**:
+  - Audited `rust/bridge/src/api/vault_api.rs` confirming Argon2id/unlock/export/import execute asynchronously off the Dart UI thread, and added responsive unlocking progress UI on `LockScreen`.
+  - Decoupled per-second countdown rendering in pure Dart (`totpClockProvider` + `computeTotpCountdown`), isolated each `OtpCountdownRing` inside `RepaintBoundary` leaf `ConsumerWidget` subtrees, and restricted Rust FFI calls (`refreshLiveOtpsOnly`) strictly to TOTP period rollovers and explicit account mutations.
+- [x] **Instant Native Android Splash Screen**:
+  - Added pure-XML light/dark launch backgrounds (`drawable/`, `drawable-v21/`, `drawable-night/`, `ic_splash_logo.xml`, `colors.xml`) and Android 12+ `values-v31` / `values-night-v31` splash styles (`windowSplashScreenBackground`, `windowSplashScreenAnimatedIcon`) with zero third-party packages.
+- [x] **Full-Screen QR Scanner Default for `+ Add account`**:
+  - Routed `+ Add account` directly to `/vault/add` (`AddAccountScannerScreen`) featuring a full-screen `flutter_zxing` CameraX viewfinder, framing reticle, top-bar Back & Flashlight/Torch controls, and a floating bottom action dock (**QR image** + **Enter manually**).
+  - Added runtime `requestCameraPermission` MethodChannel handling with an optional-camera fallback empty state when camera permission is denied or unavailable.
+- [x] **Automated Regression Tests**:
+  - Added unit & widget regression tests covering Lock → Re-unlock → TOTP step rollover, zero intermediate FFI ticks, `inactive` vs `paused` lifecycle behavior, full-screen QR scanner default flow, and camera-denied fallback.
+
