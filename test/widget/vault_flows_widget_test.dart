@@ -210,17 +210,19 @@ void main() {
       // Privacy mask hides codes initially respecting digit count (6 vs 8) and
       // never leaks raw OTP digits into the accessibility tree.
       final semanticsHandle = tester.ensureSemantics();
-      addTearDown(semanticsHandle.dispose);
-
-      expect(find.text('••• •••'), findsOneWidget);
-      expect(find.text('•••• ••••'), findsOneWidget);
-      expect(find.text('482 910'), findsNothing);
-      expect(find.text('4829 1034'), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('482')), findsNothing);
-      expect(
-        find.bySemanticsLabel('Verification code hidden. Tap to reveal.'),
-        findsAtLeastNWidgets(1),
-      );
+      try {
+        expect(find.text('••• •••'), findsOneWidget);
+        expect(find.text('•••• ••••'), findsOneWidget);
+        expect(find.text('482 910'), findsNothing);
+        expect(find.text('4829 1034'), findsNothing);
+        expect(find.bySemanticsLabel(RegExp('482')), findsNothing);
+        expect(
+          find.bySemanticsLabel('Verification code hidden. Tap to reveal.'),
+          findsAtLeastNWidgets(1),
+        );
+      } finally {
+        semanticsHandle.dispose();
+      }
 
       // First tap reveals the card code; second tap copies it via AndroidSecurityChannel.
       await tester.tap(find.byKey(const Key('account_card_acc-6')));
@@ -636,14 +638,16 @@ void main() {
 
       // Hide Codes + Continuous digit style masks as 6 continuous dots with zero semantics leakage.
       final semanticsHandle = tester.ensureSemantics();
-      addTearDown(semanticsHandle.dispose);
-
-      expect(find.text('••••••'), findsNWidgets(2));
-      expect(find.bySemanticsLabel(RegExp('999888|111222')), findsNothing);
-      expect(
-        find.bySemanticsLabel('Verification code hidden. Tap to reveal.'),
-        findsAtLeastNWidgets(1),
-      );
+      try {
+        expect(find.text('••••••'), findsNWidgets(2));
+        expect(find.bySemanticsLabel(RegExp('999888|111222')), findsNothing);
+        expect(
+          find.bySemanticsLabel('Verification code hidden. Tap to reveal.'),
+          findsAtLeastNWidgets(1),
+        );
+      } finally {
+        semanticsHandle.dispose();
+      }
 
       // Tap to reveal shows continuous digits ('999888').
       await tester.tap(find.byKey(const Key('account_card_acc-zeta')));
