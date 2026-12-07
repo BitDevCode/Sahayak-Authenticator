@@ -613,7 +613,6 @@ void main() {
           items: items,
           query: '',
           selectedTag: null,
-          sortOrder: AccountSortOrder.issuerAsc,
         );
         expect(asc.map((e) => e.account.issuer).toList(), [
           'Gamma',
