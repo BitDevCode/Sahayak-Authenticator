@@ -14,6 +14,7 @@ pub mod api;
 pub mod jni_bio_bridge;
 pub mod runtime;
 
+#[rustfmt::skip]
 #[cfg(feature = "frb-generated")]
 #[allow(unsafe_code, clippy::all, clippy::pedantic)]
 mod frb_generated;
