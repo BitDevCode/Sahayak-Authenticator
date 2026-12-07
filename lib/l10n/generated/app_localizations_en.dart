@@ -217,6 +217,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String homeAccountHeaderSemantic(String issuer, String accountName) {
+    return '$issuer, account $accountName';
+  }
+
+  @override
+  String homeCopyCodeSemantic(String issuer, String accountName) {
+    return 'Copy verification code for $issuer, $accountName';
+  }
+
+  @override
+  String homeRevealCodeSemantic(String issuer, String accountName) {
+    return 'Reveal hidden verification code for $issuer, $accountName';
+  }
+
+  @override
+  String get homeCodeHiddenSemantic =>
+      'Verification code hidden. Tap to reveal.';
+
+  @override
   String homeDeleteConfirmTitle(String issuer) {
     return 'Delete $issuer?';
   }
@@ -373,7 +392,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsTitle => 'Settings & Backup';
+  String get settingsTitle => 'Settings';
 
   @override
   String get settingsSectionSecurity => 'Security';
@@ -382,7 +401,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionBackup => 'Encrypted Backup (.sahayak)';
 
   @override
+  String get settingsSectionManageData => 'Manage Your Data';
+
+  @override
   String get settingsSectionAppearance => 'Appearance';
+
+  @override
+  String get settingsSectionSupport => 'Support';
+
+  @override
+  String get settingsSectionShare => 'Share';
 
   @override
   String get settingsSectionAbout => 'Privacy & Audit';
@@ -416,13 +444,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAutoLockTitle => 'Auto-lock timeout';
 
   @override
-  String get settingsAutoLockImmediate => 'Immediately on background';
+  String get settingsAutoLockImmediate => 'Immediate';
 
   @override
-  String get settingsAutoLock1Min => 'After 1 minute';
+  String get settingsAutoLock30Sec => '30 seconds';
 
   @override
-  String get settingsAutoLock5Min => 'After 5 minutes';
+  String get settingsAutoLock1Min => '1 minute';
+
+  @override
+  String get settingsAutoLock5Min => '5 minutes';
+
+  @override
+  String get settingsHideCodesTitle => 'Hide codes';
+
+  @override
+  String get settingsHideCodesSubtitle =>
+      'Mask digits until tapped. Revealed codes hide automatically after 5 seconds and on lock.';
+
+  @override
+  String get settingsLocalBackupsSyncTitle => 'Local backups & offline sync';
+
+  @override
+  String get settingsLocalBackupsSyncSubtitle =>
+      'Save encrypted .sahayak files into a Syncthing, Nextcloud, or user-synced folder via Android SAF while keeping Sahayak 100% offline.';
 
   @override
   String get settingsChangePasswordTitle => 'Change master password';
@@ -462,7 +507,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Encrypted backup saved successfully.';
 
   @override
-  String get settingsImportBackupTitle => 'Restore / Merge encrypted backup';
+  String get settingsImportBackupTitle => 'Import / restore backup';
 
   @override
   String get settingsImportBackupSubtitle =>
@@ -548,6 +593,43 @@ class AppLocalizationsEn extends AppLocalizations {
       'Adapt accents from device wallpaper on Android 12+.';
 
   @override
+  String get settingsSearchPositionTitle => 'Search bar position';
+
+  @override
+  String get settingsSearchPositionTop => 'Top';
+
+  @override
+  String get settingsSearchPositionBottom => 'Bottom';
+
+  @override
+  String get settingsDigitStyleTitle => 'Digit style';
+
+  @override
+  String get settingsDigitStyleGrouped => 'Grouped (123 456)';
+
+  @override
+  String get settingsDigitStyleContinuous => 'Continuous (123456)';
+
+  @override
+  String get settingsSortOrderTitle => 'Sorting';
+
+  @override
+  String get settingsSortIssuerAsc => 'Issuer (A–Z)';
+
+  @override
+  String get settingsSortIssuerDesc => 'Issuer (Z–A)';
+
+  @override
+  String get settingsSortAccountAsc => 'Account (A–Z)';
+
+  @override
+  String get settingsAnimateCodeTitle => 'Animate code change';
+
+  @override
+  String get settingsAnimateCodeSubtitle =>
+      'Subtle transition when verification codes roll over to a new period.';
+
+  @override
   String get settingsDensityTitle => 'Card density';
 
   @override
@@ -564,11 +646,104 @@ class AppLocalizationsEn extends AppLocalizations {
       'Require tapping an account card to reveal its digits.';
 
   @override
+  String get settingsHowToUseTitle => 'How to use';
+
+  @override
+  String get settingsHowToUseSubtitle =>
+      'Offline guide to QR scanning, biometrics, backups, and device transfers.';
+
+  @override
+  String get settingsFeedbackTitle => 'Feedback & bug reports';
+
+  @override
+  String get settingsFeedbackSubtitle =>
+      'Open GitHub Issues in your browser to report bugs or request features.';
+
+  @override
+  String get settingsCopyDiagnosticsTitle => 'Copy diagnostic info';
+
+  @override
+  String get settingsCopyDiagnosticsSubtitle =>
+      'Copy non-sensitive app and device configuration for bug reports. Never includes vault data or secrets.';
+
+  @override
+  String get settingsDiagnosticsCopiedSnackbar =>
+      'Diagnostic info copied (no vault data or secrets included).';
+
+  @override
+  String get settingsInviteFriendTitle => 'Invite a friend';
+
+  @override
+  String get settingsInviteFriendSubtitle =>
+      'Share Sahayak\'s open-source repository via Android\'s share sheet.';
+
+  @override
+  String get settingsInviteFriendSubject =>
+      'Sahayak — Offline Open-Source 2FA Authenticator';
+
+  @override
+  String get settingsInviteFriendMessage =>
+      'Check out Sahayak, an offline-first, open-source 2FA authenticator for Android with a pure Rust cryptographic core and zero internet permission: https://github.com/BitDevCode/Sahayak-Authenticator';
+
+  @override
+  String get settingsRateStarTitle => 'Rate / star Sahayak';
+
+  @override
+  String get settingsRateStarSubtitle =>
+      'Visit the open-source repository on GitHub.';
+
+  @override
+  String get settingsBrowserUnavailableSnackbar =>
+      'Could not open link in browser.';
+
+  @override
+  String get settingsShareUnavailableSnackbar =>
+      'Could not open Android share sheet.';
+
+  @override
   String get settingsAboutTitle => 'Sahayak v1.0.0 (GPL-3.0)';
 
   @override
   String get settingsAboutSubtitle =>
       'Zero INTERNET permission · Zero telemetry · Pure RustCrypto core';
+
+  @override
+  String get howToUseTitle => 'How to Use Sahayak';
+
+  @override
+  String get howToUseAddAccountsTitle => '1. Adding accounts';
+
+  @override
+  String get howToUseAddAccountsBody =>
+      'Tap Add account on Vault Home to open the full-screen offline QR scanner. You can toggle the flashlight, pick an existing QR screenshot via Android\'s zero-permission Photo Picker (QR image), or enter an RFC 4648 Base32 secret key manually.';
+
+  @override
+  String get howToUseCopyHideTitle => '2. Tap-to-copy & Hide codes';
+
+  @override
+  String get howToUseCopyHideBody =>
+      'Tap any account card to copy its verification code. Copied codes are flagged as sensitive on Android 13+ and cleared automatically after 30 seconds. Enable Hide codes in Security (or via the eye icon) to mask digits until tapped; revealed codes hide automatically after 5 seconds and whenever the vault locks.';
+
+  @override
+  String get howToUseLockTitle => '3. Biometrics & auto-lock';
+
+  @override
+  String get howToUseLockBody =>
+      'Enable Biometric unlock in Security to bind a hardware-backed Android Keystore key (StrongBox / TEE). Choose an Auto-lock timeout (Immediate, 30 seconds, 1 minute, or 5 minutes) to balance security and convenience. Manual Lock always locks and wipes vault memory immediately.';
+
+  @override
+  String get howToUseBackupTitle => '4. Encrypted backups & offline sync';
+
+  @override
+  String get howToUseBackupBody =>
+      'Export an encrypted .sahayak backup via Manage Your Data. Your master password is required to seal the file, and device-local biometric keys are stripped automatically. To sync across devices without giving Sahayak internet access, save backups into a Syncthing or Nextcloud local folder via Android SAF.';
+
+  @override
+  String get howToUseTransferTitle => '5. Transferring to a new device';
+
+  @override
+  String get howToUseTransferBody =>
+      'Copy your encrypted .sahayak file to the new device (USB, Syncthing, or local storage), install Sahayak, and choose Restore from .sahayak backup on first launch—or use Import / restore backup in Settings to Merge or Replace an existing vault.';
 
   @override
   String get errorVaultAlreadyExists =>

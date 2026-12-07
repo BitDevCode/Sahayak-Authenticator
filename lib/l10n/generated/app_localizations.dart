@@ -463,6 +463,30 @@ abstract class AppLocalizations {
   /// **'{issuer}, {accountName}. Tap to copy verification code, long press for options.'**
   String homeAccountCardSemantic(String issuer, String accountName);
 
+  /// No description provided for @homeAccountHeaderSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'{issuer}, account {accountName}'**
+  String homeAccountHeaderSemantic(String issuer, String accountName);
+
+  /// No description provided for @homeCopyCodeSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy verification code for {issuer}, {accountName}'**
+  String homeCopyCodeSemantic(String issuer, String accountName);
+
+  /// No description provided for @homeRevealCodeSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal hidden verification code for {issuer}, {accountName}'**
+  String homeRevealCodeSemantic(String issuer, String accountName);
+
+  /// No description provided for @homeCodeHiddenSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code hidden. Tap to reveal.'**
+  String get homeCodeHiddenSemantic;
+
   /// No description provided for @homeDeleteConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -752,7 +776,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Settings & Backup'**
+  /// **'Settings'**
   String get settingsTitle;
 
   /// No description provided for @settingsSectionSecurity.
@@ -767,11 +791,29 @@ abstract class AppLocalizations {
   /// **'Encrypted Backup (.sahayak)'**
   String get settingsSectionBackup;
 
+  /// No description provided for @settingsSectionManageData.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Your Data'**
+  String get settingsSectionManageData;
+
   /// No description provided for @settingsSectionAppearance.
   ///
   /// In en, this message translates to:
   /// **'Appearance'**
   String get settingsSectionAppearance;
+
+  /// No description provided for @settingsSectionSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support'**
+  String get settingsSectionSupport;
+
+  /// No description provided for @settingsSectionShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get settingsSectionShare;
 
   /// No description provided for @settingsSectionAbout.
   ///
@@ -830,20 +872,50 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutoLockImmediate.
   ///
   /// In en, this message translates to:
-  /// **'Immediately on background'**
+  /// **'Immediate'**
   String get settingsAutoLockImmediate;
+
+  /// No description provided for @settingsAutoLock30Sec.
+  ///
+  /// In en, this message translates to:
+  /// **'30 seconds'**
+  String get settingsAutoLock30Sec;
 
   /// No description provided for @settingsAutoLock1Min.
   ///
   /// In en, this message translates to:
-  /// **'After 1 minute'**
+  /// **'1 minute'**
   String get settingsAutoLock1Min;
 
   /// No description provided for @settingsAutoLock5Min.
   ///
   /// In en, this message translates to:
-  /// **'After 5 minutes'**
+  /// **'5 minutes'**
   String get settingsAutoLock5Min;
+
+  /// No description provided for @settingsHideCodesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide codes'**
+  String get settingsHideCodesTitle;
+
+  /// No description provided for @settingsHideCodesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mask digits until tapped. Revealed codes hide automatically after 5 seconds and on lock.'**
+  String get settingsHideCodesSubtitle;
+
+  /// No description provided for @settingsLocalBackupsSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local backups & offline sync'**
+  String get settingsLocalBackupsSyncTitle;
+
+  /// No description provided for @settingsLocalBackupsSyncSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save encrypted .sahayak files into a Syncthing, Nextcloud, or user-synced folder via Android SAF while keeping Sahayak 100% offline.'**
+  String get settingsLocalBackupsSyncSubtitle;
 
   /// No description provided for @settingsChangePasswordTitle.
   ///
@@ -914,7 +986,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportBackupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Restore / Merge encrypted backup'**
+  /// **'Import / restore backup'**
   String get settingsImportBackupTitle;
 
   /// No description provided for @settingsImportBackupSubtitle.
@@ -1059,6 +1131,78 @@ abstract class AppLocalizations {
   /// **'Adapt accents from device wallpaper on Android 12+.'**
   String get settingsDynamicColorSubtitle;
 
+  /// No description provided for @settingsSearchPositionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search bar position'**
+  String get settingsSearchPositionTitle;
+
+  /// No description provided for @settingsSearchPositionTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get settingsSearchPositionTop;
+
+  /// No description provided for @settingsSearchPositionBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get settingsSearchPositionBottom;
+
+  /// No description provided for @settingsDigitStyleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Digit style'**
+  String get settingsDigitStyleTitle;
+
+  /// No description provided for @settingsDigitStyleGrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Grouped (123 456)'**
+  String get settingsDigitStyleGrouped;
+
+  /// No description provided for @settingsDigitStyleContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous (123456)'**
+  String get settingsDigitStyleContinuous;
+
+  /// No description provided for @settingsSortOrderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sorting'**
+  String get settingsSortOrderTitle;
+
+  /// No description provided for @settingsSortIssuerAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuer (A–Z)'**
+  String get settingsSortIssuerAsc;
+
+  /// No description provided for @settingsSortIssuerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuer (Z–A)'**
+  String get settingsSortIssuerDesc;
+
+  /// No description provided for @settingsSortAccountAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Account (A–Z)'**
+  String get settingsSortAccountAsc;
+
+  /// No description provided for @settingsAnimateCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Animate code change'**
+  String get settingsAnimateCodeTitle;
+
+  /// No description provided for @settingsAnimateCodeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle transition when verification codes roll over to a new period.'**
+  String get settingsAnimateCodeSubtitle;
+
   /// No description provided for @settingsDensityTitle.
   ///
   /// In en, this message translates to:
@@ -1089,6 +1233,96 @@ abstract class AppLocalizations {
   /// **'Require tapping an account card to reveal its digits.'**
   String get settingsPrivacyToggleSubtitle;
 
+  /// No description provided for @settingsHowToUseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to use'**
+  String get settingsHowToUseTitle;
+
+  /// No description provided for @settingsHowToUseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline guide to QR scanning, biometrics, backups, and device transfers.'**
+  String get settingsHowToUseSubtitle;
+
+  /// No description provided for @settingsFeedbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback & bug reports'**
+  String get settingsFeedbackTitle;
+
+  /// No description provided for @settingsFeedbackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open GitHub Issues in your browser to report bugs or request features.'**
+  String get settingsFeedbackSubtitle;
+
+  /// No description provided for @settingsCopyDiagnosticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy diagnostic info'**
+  String get settingsCopyDiagnosticsTitle;
+
+  /// No description provided for @settingsCopyDiagnosticsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy non-sensitive app and device configuration for bug reports. Never includes vault data or secrets.'**
+  String get settingsCopyDiagnosticsSubtitle;
+
+  /// No description provided for @settingsDiagnosticsCopiedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic info copied (no vault data or secrets included).'**
+  String get settingsDiagnosticsCopiedSnackbar;
+
+  /// No description provided for @settingsInviteFriendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite a friend'**
+  String get settingsInviteFriendTitle;
+
+  /// No description provided for @settingsInviteFriendSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Sahayak\'s open-source repository via Android\'s share sheet.'**
+  String get settingsInviteFriendSubtitle;
+
+  /// No description provided for @settingsInviteFriendSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Sahayak — Offline Open-Source 2FA Authenticator'**
+  String get settingsInviteFriendSubject;
+
+  /// No description provided for @settingsInviteFriendMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Check out Sahayak, an offline-first, open-source 2FA authenticator for Android with a pure Rust cryptographic core and zero internet permission: https://github.com/BitDevCode/Sahayak-Authenticator'**
+  String get settingsInviteFriendMessage;
+
+  /// No description provided for @settingsRateStarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate / star Sahayak'**
+  String get settingsRateStarTitle;
+
+  /// No description provided for @settingsRateStarSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit the open-source repository on GitHub.'**
+  String get settingsRateStarSubtitle;
+
+  /// No description provided for @settingsBrowserUnavailableSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open link in browser.'**
+  String get settingsBrowserUnavailableSnackbar;
+
+  /// No description provided for @settingsShareUnavailableSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open Android share sheet.'**
+  String get settingsShareUnavailableSnackbar;
+
   /// No description provided for @settingsAboutTitle.
   ///
   /// In en, this message translates to:
@@ -1100,6 +1334,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Zero INTERNET permission · Zero telemetry · Pure RustCrypto core'**
   String get settingsAboutSubtitle;
+
+  /// No description provided for @howToUseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to Use Sahayak'**
+  String get howToUseTitle;
+
+  /// No description provided for @howToUseAddAccountsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Adding accounts'**
+  String get howToUseAddAccountsTitle;
+
+  /// No description provided for @howToUseAddAccountsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Add account on Vault Home to open the full-screen offline QR scanner. You can toggle the flashlight, pick an existing QR screenshot via Android\'s zero-permission Photo Picker (QR image), or enter an RFC 4648 Base32 secret key manually.'**
+  String get howToUseAddAccountsBody;
+
+  /// No description provided for @howToUseCopyHideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Tap-to-copy & Hide codes'**
+  String get howToUseCopyHideTitle;
+
+  /// No description provided for @howToUseCopyHideBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any account card to copy its verification code. Copied codes are flagged as sensitive on Android 13+ and cleared automatically after 30 seconds. Enable Hide codes in Security (or via the eye icon) to mask digits until tapped; revealed codes hide automatically after 5 seconds and whenever the vault locks.'**
+  String get howToUseCopyHideBody;
+
+  /// No description provided for @howToUseLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Biometrics & auto-lock'**
+  String get howToUseLockTitle;
+
+  /// No description provided for @howToUseLockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Biometric unlock in Security to bind a hardware-backed Android Keystore key (StrongBox / TEE). Choose an Auto-lock timeout (Immediate, 30 seconds, 1 minute, or 5 minutes) to balance security and convenience. Manual Lock always locks and wipes vault memory immediately.'**
+  String get howToUseLockBody;
+
+  /// No description provided for @howToUseBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'4. Encrypted backups & offline sync'**
+  String get howToUseBackupTitle;
+
+  /// No description provided for @howToUseBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Export an encrypted .sahayak backup via Manage Your Data. Your master password is required to seal the file, and device-local biometric keys are stripped automatically. To sync across devices without giving Sahayak internet access, save backups into a Syncthing or Nextcloud local folder via Android SAF.'**
+  String get howToUseBackupBody;
+
+  /// No description provided for @howToUseTransferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'5. Transferring to a new device'**
+  String get howToUseTransferTitle;
+
+  /// No description provided for @howToUseTransferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy your encrypted .sahayak file to the new device (USB, Syncthing, or local storage), install Sahayak, and choose Restore from .sahayak backup on first launch—or use Import / restore backup in Settings to Merge or Replace an existing vault.'**
+  String get howToUseTransferBody;
 
   /// No description provided for @errorVaultAlreadyExists.
   ///
