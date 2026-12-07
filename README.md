@@ -1,267 +1,159 @@
-<div align="center">
-
 # Sahayak Authenticator
 
-**Offline-first, zero-knowledge 2FA authenticator for Android with a memory-safe Rust cryptographic core and strict F-Droid binary purity.**
+Sahayak (`io.github.bitdevcode.sahayak`) is an offline Android TOTP/HOTP authenticator built with a Flutter Material 3 UI over a `#![forbid(unsafe_code)]` Rust cryptographic core. It targets Android 8.0+ (API 26+) and F-Droid reproducible builds with zero network permissions and zero proprietary SDKs.
 
-<p>
-  <a href="#why-sahayak">Security</a> ·
-  <a href="#security--cryptographic-architecture">Architecture</a> ·
-  <a href="#build-from-source--local-verification">Build from Source</a> ·
-  <a href="#f-droid-binary-purity--automated-ci-verification">F-Droid Purity</a> ·
-  <a href="#roadmap-contributing-security-policy--license">Contributing</a>
-</p>
+[![Rust CI](https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/rust-ci.yml?branch=main&label=Rust%20CI)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/rust-ci.yml)
+[![Flutter & Android Kotlin CI](https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/flutter-ci.yml?branch=main&label=Flutter%20%26%20Kotlin%20CI)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/flutter-ci.yml)
+[![Android Release APK & F-Droid Purity Audit](https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/android-fdroid-audit.yml?branch=main&label=Release%20APK%20%26%20F-Droid%20Audit)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/android-fdroid-audit.yml)
+[![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)
 
-<p>
-  <a href="https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/rust-ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/rust-ci.yml?branch=main&label=Rust%20CI&logo=rust" alt="Rust CI" />
-  </a>
-  <a href="https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/flutter-ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/flutter-ci.yml?branch=main&label=Flutter%20%26%20Kotlin%20CI&logo=flutter" alt="Flutter & Android Kotlin CI" />
-  </a>
-  <a href="https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/android-fdroid-audit.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/android-fdroid-audit.yml?branch=main&label=Release%20APK%20%26%20F-Droid%20Audit&logo=android" alt="Android Release APK & F-Droid Purity Audit" />
-  </a>
-</p>
+## Design Constraints & Non-Goals
 
-<p>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-GPL--3.0--only-blue.svg" alt="License: GPL-3.0-only" />
-  </a>
-  <img src="https://img.shields.io/badge/Platform-Android%208.0%2B%20%2F%20API%2026%2B-3DDC84?logo=android&logoColor=white" alt="Platform: Android 8.0+ / API 26+" />
-  <img src="https://img.shields.io/badge/Network%20Posture-Zero%20INTERNET%20Permission-0F766E" alt="Network Posture: Zero INTERNET Permission" />
-</p>
+- **No `INTERNET` permission:** `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, and broad storage permissions are explicitly stripped via `tools:node="remove"` in `android/app/src/main/AndroidManifest.xml` and verified against a strict allowlist on every CI build with `aapt2`. Built-in cloud sync is out of scope; export encrypted `.sahayak` vaults via Android Storage Access Framework (SAF) and sync them with Syncthing, Nextcloud, or offline media.
+- **No raw secrets in Dart:** Master passwords, KEKs, DEKs, Base32 seeds, and biometric slot metadata stay inside `rust/core` (`Zeroizing<T>` buffers) and direct Kotlin-to-Rust JNI calls. Dart only receives display metadata and generated OTP codes over `flutter_rust_bridge`, and OTP countdowns run on a pure-Dart timer so FFI is only crossed when a TOTP period actually rolls over instead of polling every second.
+- **No telemetry or crash SDKs:** No analytics, crash reporting, Google Play Services, Firebase, or ML Kit libraries are linked. Bug reports rely on an opt-in, clipboard-only `Copy Diagnostic Info` action that exports app version, Android API level, primary ABI, and UI preferences with zero vault or account data.
+- **Offline release signing:** CI compiles unsigned release split APKs (`dependenciesInfo` disabled) for reproducibility and binary auditing. Production release keystores stay offline and are never stored in GitHub Actions secrets.
 
-</div>
+## Architecture & Cryptography
 
----
-
-## Why Sahayak?
-
-Sahayak (`io.github.bitdevcode.sahayak`) is engineered for users who want an auditable, zero-telemetry TOTP/HOTP authenticator where cryptographic isolation and binary purity are enforced automatically in CI rather than promised in marketing copy.
-
-- **Mathematically Offline:** Declares zero `INTERNET` and zero `ACCESS_NETWORK_STATE` permissions (explicitly stripped via `tools:node="remove"` in `AndroidManifest.xml`). Every release APK is audited automatically with `aapt2` to reject any network or broad-storage permission.
-- **Zero-Knowledge Rust Core:** All vault encryption, Argon2id key derivation, `otpauth://` parsing, and RFC 4226/6238 OTP generation execute in pure Rust (`rust/core`, `#![forbid(unsafe_code)]`). Long-lived Base32 seeds, master passwords, KEKs, DEKs, and biometric slot secrets never cross the outbound FFI boundary into Dart.
-- **Hardware-Backed Biometrics:** Optional biometric unlock binds a dedicated DEK wrapping slot to Android Keystore `AES-256-GCM` keys (StrongBox HSM with automatic TEE fallback, `BIOMETRIC_STRONG`, invalidated upon new biometric enrollment) over a direct Kotlin ⇄ Rust JNI bridge (`RustBioJni`).
-- **Fast, Frictionless UX:** Instant pure-XML native Android splash screen (API 26–36), full-screen CameraX QR scanner by default (with Torch control, zero-permission Android System Photo Picker QR import, and manual Base32 entry fallback), and jank-free pure-Dart countdown rings isolated inside `RepaintBoundary` subtrees so Rust FFI only runs on TOTP period rollovers.
-- **Encrypted Portable Backups:** Export and restore/merge encrypted `.sahayak` vaults via Android Storage Access Framework (SAF) with mandatory master-password confirmation and biometric-slot stripping—compatible with user-managed sync tools such as Syncthing or Nextcloud without granting Sahayak network access.
-
----
-
-## Security & Cryptographic Architecture
-
-```mermaid
-flowchart TB
-    subgraph UI["Presentation Layer — Flutter / Material 3 (Dart)"]
-        Screens["Vault Home · Full-Screen CameraX Scanner · Lock Screen · SAF Backup"]
-        State["Riverpod 3 Controllers · Pure-Dart Isolated Countdown Ticker"]
-    end
-
-    subgraph Bridge["Audited FFI & Platform Boundary"]
-        FRB["rust/bridge — flutter_rust_bridge (Zero-Secret Outbound DTOs)"]
-        JNI["Android Kotlin Security Bridge — RustBioJni · KeystoreBiometricManager · BackoffMacManager"]
-    end
-
-    subgraph Core["Cryptographic Core — rust/core (#![forbid(unsafe_code)])"]
-        Vault["VaultService · SHYK v1 XChaCha20-Poly1305 · Argon2id + HKDF-SHA256"]
-        OTP["RFC 6238 TOTP & RFC 4226 HOTP · Zeroizing Session Memory"]
-    end
-
-    subgraph OS["Android Hardware & Local Storage (Strictly Offline)"]
-        Keystore["Android Keystore (StrongBox / TEE) — AES-256-GCM & HmacSHA256"]
-        Storage["Encrypted Local Vault (.sahayak) & Signed backoff_state.json"]
-    end
-
-    Screens <--> State
-    State <-->|"Secret-Free Metadata & Live OTP Codes Only"| FRB
-    Screens <-->|"FLAG_SECURE · BiometricPrompt · SAF · Photo Picker"| JNI
-    FRB <--> Core
-    JNI <-->|"Direct JNI (Biometric Secret & Backoff Integrity MAC)"| FRB
-    JNI <--> Keystore
-    Core <--> Storage
+```text
++-----------------------------------------------------------------------+
+| Flutter UI (Dart)                                                     |
+| Material 3 views, Riverpod state, local UI preferences, pure-Dart     |
+| OTP countdowns, SAF document & CameraX / System Photo Picker handoff  |
++-----------------------------------+-----------------------------------+
+                                    | Outbound: AccountSummary, LiveOtp
+                                    | (zero seeds, keys, or bio slots)
+                                    v
++-----------------------------------------------------------------------+
+| FFI & JNI Bridge (rust/bridge + Kotlin)                               |
+| flutter_rust_bridge bindings | RustBioJni (direct Keystore <-> Rust)  |
+| MethodChannel security bridge | https://-only external URL validator  |
++-------------------+-----------------------------------+---------------+
+                    |                                   |
+                    v                                   v
++---------------------------------------+  +----------------------------+
+| Vault Core (rust/core)                |  | Android Platform           |
+| #![forbid(unsafe_code)]               |  | StrongBox / TEE Keystore   |
+| Argon2id KDF, HKDF-SHA256,            |  | (AES-256-GCM & HmacSHA256) |
+| XChaCha20-Poly1305, RFC 4226/6238 OTP,|  | Local .sahayak vault file  |
+| zeroize buffers, subtle ct_eq         |  | & MAC'd backoff_state.json |
++---------------------------------------+  +----------------------------+
 ```
 
-### Security Specification
+Detailed wire format and AAD proofs are documented in [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md) and threat boundaries in [SECURITY.md](SECURITY.md).
 
-| Control | Implementation |
+| Component | Implementation / Parameters |
 | --- | --- |
-| **Vault Encryption** | `XChaCha20-Poly1305` AEAD (`chacha20poly1305 ^0.10.1`) over a random 256-bit DEK, 192-bit CSPRNG nonces, and 128-bit Poly1305 tags. Unencrypted `SHYK` v1 headers are bound verbatim as `AAD_payload`; every header mutation generates a fresh 24-byte `payload_nonce` and re-seals the full vault payload. |
-| **Key Derivation** | `Argon2id` v0x13 (`argon2 ^0.5.3`) locked to `m = 65536 KiB` (64 MiB), `t = 3` iterations, `p = 1` lane with a unique 16-byte CSPRNG salt per vault/password change, chained through `HKDF-SHA256` for domain-separated key wrapping. Anti-downgrade & DoS bounds (`64–256 MiB`, `t = 3–16`, `p = 1–4`) are enforced on open. |
-| **OTP Engine** | Strict RFC 6238 (TOTP, 64-bit Unix timestamps past Year 2038) and RFC 4226 (HOTP) supporting `SHA-1`, `SHA-256`, and `SHA-512`, 6–8 digits, custom periods, and hardened `otpauth://` URI parsing (`2048 B` cap, duplicate-parameter rejection). |
-| **Biometric Key Wrapping** | Android Keystore `AES-256-GCM` keys gated by `BIOMETRIC_STRONG` (Class 3), StrongBox with automatic TEE fallback, and `setInvalidatedByBiometricEnrollment(true)`. Biometric slot metadata (`key_alias`, `iv`, `wrapped_bio_secret`) never enters Dart; Kotlin and Rust exchange it exclusively via `RustBioJni` with `Arrays.fill(buf, 0)` cleanup. |
-| **Brute-Force Hardening** | 5-attempt exponential backoff (`30s` → `2m` → `15m`) enforced on unlock, password change, and backup export. `backoff_state.json` is written atomically and authenticated with Android Keystore `HmacSHA256` plus hybrid `elapsedRealtime()` / `BOOT_COUNT` monotonic checks. |
-| **Memory & Runtime Hygiene** | Sensitive Rust buffers use `Zeroizing<T>` (`zeroize ^1.8.1`) wiped deterministically on lock/drop and constant-time checks (`subtle ^2.6.1`). Android enforces `FLAG_SECURE`, `android:allowBackup="false"`, Android 13+ `EXTRA_IS_SENSITIVE` clipboard with 30-second SHA-256 hash-guarded auto-clear, and auto-lock on `AppLifecycleState.paused`/`hidden` (ignoring transient `inactive` dialogs). |
-| **Release Signing Trust Model** | **Production release signing keys stay strictly offline**—never committed to Git or uploaded to cloud CI. When `SAHAYAK_KEYSTORE_*` environment variables and `android/key.properties` are absent, Gradle produces clean unsigned release APKs for reproducible source/F-Droid builds, with Google Play `dependenciesInfo` blocks disabled (`includeInApk = false`). |
+| Vault envelope | `SHYK` v1 binary framing (`64 KiB` header cap, `16 MiB` file cap); verbatim `magic \|\| version \|\| header_len \|\| raw_header_bytes` bound as `AAD_payload`; fresh 24-byte nonce and full payload re-seal on any header mutation |
+| Vault AEAD | `XChaCha20-Poly1305` (`256-bit` DEK, `192-bit` / 24-byte `getrandom(2)` nonce, `128-bit` Poly1305 tag) |
+| Password KDF | `Argon2id` v0x13 (`m = 65536 KiB` / 64 MiB, `t = 3`, `p = 1`, 16-byte CSPRNG salt, 32-byte KEK; anti-downgrade bounds `64–256 MiB`, `t = 3..=16`, `p = 1..=4`) |
+| Key hierarchy | `HKDF-SHA256` (salted with 16-byte `vault_id`, domain-separated info strings) wrapping a random 256-bit DEK per slot (`pw-primary`, optional `bio-android-1`) |
+| OTP engine | RFC 4226 (HOTP) and RFC 6238 (TOTP); `HMAC-SHA1`, `HMAC-SHA256`, `HMAC-SHA512`; 6–8 digits; 64-bit unsigned time steps (year-2038 safe) |
+| Biometric wrapping | Android Keystore `AES/GCM/NoPadding` (`256-bit` key, 12-byte IV, StrongBox with automatic TEE fallback, `BIOMETRIC_STRONG`, `setInvalidatedByBiometricEnrollment(true)`) over direct `RustBioJni` |
+| Brute-force backoff | 5 failed attempts trigger `30s` -> `2m` -> `15m` lockouts; `backoff_state.json` authenticated with Keystore `HmacSHA256`, `elapsedRealtime()` + `BOOT_COUNT` clock, and Keystore vault sentinel |
+| Platform hardening | `FLAG_SECURE` screenshot/recents blocking, `android:allowBackup="false"`, `backup_rules.xml` / `data_extraction_rules.xml`, Android 13+ `EXTRA_IS_SENSITIVE` clipboard with 30s SHA-256-verified auto-clear |
+| Auto-lock behavior | Configurable `Immediate`, `30s`, `1m`, or `5m` background/inactivity timeout; locks on `hidden`/`paused` (never on transient `inactive` overlays such as biometric prompts or camera sheets) and zeroizes Rust session memory |
 
-> **Honest FFI Memory Note:** Outbound (`Rust -> Dart`) calls are strictly zero-secret. During transient user input flows (entering a master password, manual Base32 entry, or QR decoding via `flutter_zxing`), the input string exists briefly in Dart memory before passing one-way into Rust `Zeroizing<T>` buffers and being cleared from `TextEditingController`s immediately on submit. See [`CRYPTOGRAPHY.md`](CRYPTOGRAPHY.md) and [`SECURITY.md`](SECURITY.md) for the complete cryptographic specification and threat model.
+## Capabilities
 
----
-
-## F-Droid Binary Purity & Automated CI Verification
-
-Every push and pull request affecting `rust/`, `lib/`, `android/`, or `pubspec.*` runs [`.github/workflows/android-fdroid-audit.yml`](.github/workflows/android-fdroid-audit.yml), enforcing a strict automated release gate:
-
-- **Reproducible 3-ABI Split Release APKs:** Compiles `libsahayak_bridge.so` for `arm64-v8a`, `armeabi-v7a`, and `x86_64` via `cargo-ndk` and builds R8-minified, resource-shrunk split APKs (`flutter build apk --release --split-per-abi`).
-- **Strict `aapt2` Manifest Allowlist & Security Flags:** Fails the build if any permission outside `CAMERA`, `USE_BIOMETRIC`, `USE_FINGERPRINT`, and AndroidX's internal `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` appears, explicitly denies `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, and broad storage permissions, and asserts `minSdkVersion == 26` and `android:allowBackup == false`.
-- **Automated `dexdump` Zero-Proprietary-SDK Scan:** Extracts every `classes*.dex` from every split APK and fails if any class descriptor matches proprietary SDKs or trackers (`Lcom/google/android/gms/`, `Lcom/google/firebase/`, `Lcom/google/mlkit/`, `Lcom/facebook/`, `Lio/sentry/`, `Lcom/mixpanel/`).
-- **`llvm-nm` Native Symbol Export Gate:** Verifies via `llvm-nm -D --defined-only` (both post-`cargo-ndk` and extracted from the packaged APKs) that all three ABIs export `frb_get_rust_content_hash` and all four `Java_io_github_bitdevcode_sahayak_RustBioJni_*` JNI entrypoints.
-- **Verifiable Artifacts:** Emits `SHA256SUMS.txt` and `fdroid-purity-audit-report.txt` alongside the split APKs.
-
-F-Droid build recipe: [`fdroid/io.github.bitdevcode.sahayak.yml`](fdroid/io.github.bitdevcode.sahayak.yml) · Threat model & disclosure policy: [`SECURITY.md`](SECURITY.md).
+- **Vault & Capture:** Full-screen CameraX QR scanner (`flutter_zxing` / `zxing-cpp`) with torch toggle, zero-permission Android System Photo Picker QR image decoding, manual RFC 4648 Base32 entry with live validation, grouped (`123 456`) or continuous (`123456`) digit formatting, sorting (`Issuer A–Z`, `Issuer Z–A`, `Account A–Z`), and tap-to-copy.
+- **Privacy & Locking:** Master password and hardware-backed biometric unlock with automatic key-invalidation detection, configurable auto-lock timeouts (`Immediate`, `30s`, `1m`, `5m`), tap-to-reveal `Hide Codes` mode with 5-second auto-rehide and masked accessibility semantics, and `FLAG_SECURE` screen protection.
+- **Interface & Offline Ergonomics:** System, Light, Dark, and AMOLED Black (`#000000`) themes with Material You dynamic color support, top or bottom search bar placement, optional code-change transition animation, pure Android Vector Drawable adaptive and Material You monochrome launcher/splash icons, and an offline `How to Use` reference screen.
+- **Backups:** Master-password-confirmed encrypted `.sahayak` export (biometric slots stripped for portability) and `Merge` or `Replace` restore through Android SAF.
 
 <!--
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_vault.png" width="240" alt="Sahayak Vault Home" /><br /><sub><b>Vault Home</b></sub></td>
-    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_scanner.png" width="240" alt="Full-Screen QR Scanner" /><br /><sub><b>Full-Screen QR Scanner</b></sub></td>
-    <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_settings.png" width="240" alt="Settings & Encrypted Backup" /><br /><sub><b>Settings &amp; Backup</b></sub></td>
-  </tr>
-</table>
+<p>
+  <img src="docs/screenshots/vault.png" width="260" alt="Vault home screen with TOTP countdowns" />
+  <img src="docs/screenshots/scanner.png" width="260" alt="Full-screen CameraX QR scanner" />
+  <img src="docs/screenshots/settings.png" width="260" alt="Offline security and appearance settings" />
+</p>
 -->
 
----
+## F-Droid Purity & CI Gates
 
-## Build from Source & Local Verification
+Every push touching Rust, Dart, or Android code runs `.github/workflows/android-fdroid-audit.yml` to enforce binary purity before release:
 
-### Toolchain Prerequisites
+- Builds 3-ABI split release APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with R8 minification and resource shrinking enabled.
+- Runs `aapt2` against every APK to enforce `minSdkVersion 26`, `android:allowBackup="false"`, and a strict permission allowlist (`CAMERA`, `USE_BIOMETRIC`, `USE_FINGERPRINT`, and AndroidX's non-exported receiver permission)—explicitly failing if `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, storage permissions, or `AD_ID` appear.
+- Scans all `classes*.dex` files via `dexdump` to verify zero Google Play Services (`com.google.android.gms`), Firebase, ML Kit, Facebook, Sentry, or Mixpanel class descriptors.
+- Audits every packaged `libsahayak_bridge.so` with NDK `llvm-nm` to confirm `frb_get_rust_content_hash` and all four `Java_io_github_bitdevcode_sahayak_RustBioJni_*` JNI symbols are exported across all three ABIs.
 
-| Tool | Required / CI-Verified Version | Notes |
+The F-Droid build recipe lives at [fdroid/io.github.bitdevcode.sahayak.yml](fdroid/io.github.bitdevcode.sahayak.yml).
+
+## Building from Source
+
+### Prerequisites
+
+| Tool | Version (CI / F-Droid) | Notes |
 | --- | --- | --- |
-| **Flutter SDK** | `stable` (`>= 3.41.0`; F-Droid recipe pins `3.50.2`) | Dart SDK `>= 3.9.0 < 4.0.0` |
-| **Rust Toolchain** | `stable` (`MSRV >= 1.85`, Edition `2024`) | Targets: `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android` |
-| **`flutter_rust_bridge_codegen`** | `2.13.0` (exact pin) | `cargo install --locked flutter_rust_bridge_codegen --version 2.13.0` |
-| **`cargo-ndk`** | Latest (`v4+`) | `cargo install --locked cargo-ndk` |
-| **JDK** | **Java 21** (Temurin) | Required by AGP 9.3.1 at build time (bytecode targets JVM 17) |
-| **Gradle** | `9.5.0` | Configured via wrapper in `android/` |
-| **Android NDK & SDK** | NDK `28.2.13676358`, `compileSdk 36`, `minSdk 26` | Export `ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, and `ANDROID_NDK` to the NDK directory |
+| Flutter SDK | `>= 3.41.0` (`3.50.2` in F-Droid recipe) | Dart `>= 3.9.0 < 4.0.0` |
+| Rust toolchain | `>= 1.85.0` (Edition 2024) | Targets: `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android` |
+| `cargo-ndk` | Latest (`cargo install --locked cargo-ndk`) | Cross-compiles `sahayak-bridge` for API 26+ |
+| `flutter_rust_bridge_codegen` | `2.13.0` (pinned) | Generates `frb_generated.rs` and Dart FFI bindings |
+| JDK | Java 21 (Temurin) | Compiles Kotlin/Java bytecode targeting JVM 17; Gradle `9.5.0` |
+| Android NDK | `28.2.13676358` | `compileSdk 36`, `targetSdk 35`, `minSdk 26` |
 
-### Reproducible Release APK Build Steps
-
-Execute in this exact order so `flutter_rust_bridge_codegen` generates `rust/bridge/src/frb_generated.rs` before `cargo-ndk` compiles the shared libraries:
+### Build Steps
 
 ```bash
 # 1. Fetch Dart/Flutter dependencies
 flutter pub get
 
-# 2. Generate Flutter-Rust Bridge Dart & Rust bindings
+# 2. Generate Rust & Dart flutter_rust_bridge bindings
 flutter_rust_bridge_codegen generate
 
 # 3. Generate ARB localizations
 flutter gen-l10n
 
-# 4. Cross-compile libsahayak_bridge.so for all 3 Android ABIs
-cd rust
-cargo ndk \
-  --platform 26 \
-  -t arm64-v8a \
-  -t armeabi-v7a \
-  -t x86_64 \
-  -o ../android/app/src/main/jniLibs \
-  build --release --package sahayak-bridge --features frb-generated
-cd ..
+# 4. Cross-compile native Rust library for all three Android ABIs
+(
+  cd rust
+  cargo ndk --platform 26 \
+    -t arm64-v8a -t armeabi-v7a -t x86_64 \
+    -o ../android/app/src/main/jniLibs \
+    build --release --package sahayak-bridge --features frb-generated
+)
 
-# 5. Build R8-minified split release APKs
+# 5. Build split release APKs
 flutter build apk --release --split-per-abi
 ```
 
-Output APKs are written to `build/app/outputs/flutter-apk/app-<abi>-release.apk`.
-
-### Running Test Suites & Static Analysis
+### Verification & Local Signing
 
 ```bash
-# Rust workspace lints, RFC 4226/6238 & tamper tests, audit, and formatting
-cd rust
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace --all-targets -- --nocapture
-cargo audit
-cargo fmt --all -- --check
-cd ..
+# Rust workspace tests, clippy, audit, and format check
+(cd rust && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --all-targets && cargo audit && cargo fmt --all -- --check)
 
-# Flutter static analysis (0 warnings/infos) and unit + widget tests
+# Flutter static analysis and unit/widget tests
 flutter analyze --fatal-infos
 flutter test --reporter expanded
 
 # Android Kotlin security bridge JVM unit tests
-cd android
-./gradlew :app:testDebugUnitTest
-cd ..
+(cd android && ./gradlew :app:testDebugUnitTest)
+
+# Verify locally signed release APKs (configure android/key.properties or SAHAYAK_KEYSTORE_* env vars)
+apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 ```
-
-### Offline Release Signing & APK Verification
-
-To sign locally without modifying tracked files, supply your offline keystore via environment variables (`SAHAYAK_KEYSTORE_PATH`, `SAHAYAK_KEYSTORE_PASSWORD`, `SAHAYAK_KEY_ALIAS`, `SAHAYAK_KEY_PASSWORD`) or an untracked `android/key.properties` file before running `flutter build apk --release --split-per-abi`. Verify the resulting signature and certificate digest with Android build-tools `apksigner`:
-
-```bash
-apksigner verify --verbose --print-certs \
-  build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-```
-
----
 
 ## Repository Layout
 
 ```text
 .
-├── rust/
-│   ├── Cargo.toml                   # Workspace config (Rust 1.85+, Edition 2024, strict Clippy lints)
-│   ├── core/                        # sahayak-core: pure Rust crypto, OTP, otpauth://, SHYK v1 & tests (#![forbid(unsafe_code)])
-│   └── bridge/                      # sahayak-bridge: flutter_rust_bridge API & Android JNI adapter (frb-generated feature)
-├── lib/
-│   ├── main.dart                    # App entrypoint & Riverpod 3 root ProviderScope (retry disabled)
-│   ├── app/                         # GoRouter routes, Material 3 themes, spacing tokens, adaptive shell
-│   ├── core/                        # FFI models/client, lifecycle auto-lock observer, platform channels, errors
-│   ├── features/                    # Feature-first Clean Architecture:
-│   │   ├── vault_setup/             # First-launch master password onboarding & strength meter
-│   │   ├── auth_lock/               # Lock screen, biometric unlock, exponential backoff UI
-│   │   ├── vault_home/              # Account list/grid, isolated pure-Dart countdown rings, search & tags
-│   │   ├── account_editor/          # Full-screen CameraX QR scanner, Photo Picker decode, manual Base32 sheet
-│   │   └── settings_backup/         # Security preferences, biometric toggle, encrypted SAF export/merge/replace
-│   └── l10n/                        # ARB localization sources (app_en.arb)
-├── android/
-│   └── app/
-│       ├── build.gradle.kts         # Conditional offline signing, R8 minification, dependenciesInfo disabled
-│       ├── proguard-rules.pro       # R8 keep rules for RustBioJni & flutter_rust_bridge
-│       └── src/main/
-│           ├── AndroidManifest.xml  # Strict least-privilege permissions & allowBackup="false"
-│           ├── kotlin/io/github/bitdevcode/sahayak/
-│           │   ├── MainActivity.kt              # FLAG_SECURE, MethodChannel, runtime CAMERA permission
-│           │   ├── KeystoreBiometricManager.kt  # StrongBox/TEE AES-256-GCM + BiometricPrompt
-│           │   ├── BackoffMacManager.kt         # Keystore HmacSHA256 + monotonic clock/boot counter
-│           │   ├── SensitiveClipboardManager.kt # EXTRA_IS_SENSITIVE + 30s SHA-256 hash-guarded clear
-│           │   ├── SafDocumentManager.kt        # SAF backup I/O & Photo Picker (16 MiB streaming cap)
-│           │   └── RustBioJni.kt                # Direct Kotlin <-> Rust JNI entrypoint bridge
-│           └── res/                 # Adaptive icons & pure-XML API 26–36 light/dark splash resources
-├── test/                            # Flutter unit & widget regression tests + deterministic fakes
-├── fdroid/                          # F-Droid reproducible build metadata (io.github.bitdevcode.sahayak.yml)
-├── fastlane/metadata/android/en-US/ # F-Droid Fastlane store listings & changelogs
-├── .github/workflows/               # rust-ci.yml, flutter-ci.yml, android-fdroid-audit.yml, auto-format.yml
-├── docs/                            # PRD, Architecture, Design System, ADRs (memory.md), Roadmap (task.md)
-├── CRYPTOGRAPHY.md                  # Formal SHYK v1 binary envelope & key hierarchy specification
-├── SECURITY.md                      # Threat model, honest FFI boundary & vulnerability disclosure policy
-└── LICENSE                          # GNU General Public License v3.0 (GPL-3.0-only)
+├── rust/core/          # Pure Rust crypto, SHYK v1 envelope, OTP engine, URI parser, backoff (#![forbid(unsafe_code)])
+├── rust/bridge/        # Thin flutter_rust_bridge API layer and Android JNI biometric bridge
+├── lib/                # Flutter Material 3 UI, Riverpod controllers, lifecycle lock observer, ARB l10n
+├── android/            # Gradle config, least-privilege manifest, Keystore/SAF/clipboard Kotlin bridges, vector icons
+├── test/               # Dart unit tests, Riverpod controller tests, and widget flow tests
+├── fdroid/             # F-Droid reproducible build metadata (io.github.bitdevcode.sahayak.yml)
+├── .github/workflows/  # Rust CI, Flutter & Kotlin CI, and Release APK / F-Droid purity audit workflows
+└── docs/               # Architecture decision records, PRD, design system, and engineering notes
 ```
 
----
+## Security, Contributing & License
 
-## Roadmap, Contributing, Security Policy & License
-
-### Upcoming (Planned)
-
-The following UX and settings refinements are planned for upcoming releases (not yet shipped):
-
-- [ ] Categorized Settings layout for faster security, backup, and appearance navigation
-- [ ] Enhanced **Hide Codes** privacy mode controls
-- [ ] Expanded AMOLED True-Black theme & appearance customization controls
-- [ ] Built-in offline **How-to** guide covering vault recovery, backups, and 2FA hygiene
-
-### Contributing & Reporting Issues
-
-- **Bugs & Feature Requests:** Open an issue on [GitHub Issues](https://github.com/BitDevCode/Sahayak-Authenticator/issues).
-- **Pull Requests:** All PRs must maintain 100% F-Droid purity (zero proprietary SDKs, zero network permissions) and pass `rust-ci.yml`, `flutter-ci.yml`, and `android-fdroid-audit.yml` with zero analyzer or Clippy warnings.
-- **Security Vulnerabilities:** Do **not** open public issues for security bugs. Follow the private disclosure instructions in [`SECURITY.md`](SECURITY.md).
-
-### License
-
-Sahayak Authenticator is free and open-source software licensed under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [`LICENSE`](LICENSE) for the full license text.
+- **Security disclosures:** Report vulnerabilities privately via GitHub Security Advisories as described in [SECURITY.md](SECURITY.md). Do not open public issues for security defects.
+- **Bug reports & contributions:** Open an issue on [GitHub Issues](https://github.com/BitDevCode/Sahayak-Authenticator/issues). For device-specific bugs, use Settings -> Support -> `Copy Diagnostic Info` to include sanitized environment metadata without exposing vault contents.
+- **License:** Licensed under the [GNU General Public License v3.0 only (GPL-3.0-only)](LICENSE).
