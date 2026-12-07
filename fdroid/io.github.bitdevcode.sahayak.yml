@@ -30,13 +30,15 @@ Builds:
       - rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
       - cargo install --locked cargo-ndk
       - cargo install --locked flutter_rust_bridge_codegen --version 2.13.0
-      - cd ../rust
-      - ANDROID_NDK_HOME="$$NDK$$" ANDROID_NDK_ROOT="$$NDK$$" ANDROID_NDK="$$NDK$$" cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release --package sahayak-bridge
       - cd ..
       - flutter config --no-analytics
       - flutter pub get
       - flutter_rust_bridge_codegen generate
+      - test -f rust/bridge/src/frb_generated.rs
+      - if grep -Eq '^[[:space:]]*(pub[[:space:]]+)?mod[[:space:]]+frb_generated;' rust/bridge/src/lib.rs; then grep -Fq '#[allow(unsafe_code, missing_debug_implementations)]' rust/bridge/src/lib.rs || sed -i -E 's/^([[:space:]]*(pub[[:space:]]+)?mod[[:space:]]+frb_generated;)/#[allow(unsafe_code, missing_debug_implementations)]\n\1/' rust/bridge/src/lib.rs; else printf '\n#[allow(unsafe_code, missing_debug_implementations)]\nmod frb_generated;\n' >> rust/bridge/src/lib.rs; fi
       - flutter gen-l10n
+      - cd rust
+      - ANDROID_NDK_HOME="$$NDK$$" ANDROID_NDK_ROOT="$$NDK$$" ANDROID_NDK="$$NDK$$" cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release --package sahayak-bridge
     build:
       - export PUB_CACHE="$PWD/.pub-cache"
       - export PATH="$$flutter$$/bin:$PATH"

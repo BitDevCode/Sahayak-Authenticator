@@ -185,14 +185,18 @@ cd android
 
 ### 4. Build Reproducible Split Release APKs (Unsigned for F-Droid)
 
+Generate `rust/bridge/src/frb_generated.rs` and Dart bindings **before** running `cargo ndk` so `libsahayak_bridge.so` exports `frb_get_rust_content_hash` and all FRB C-ABI symbols:
+
 ```bash
+flutter pub get
+flutter_rust_bridge_codegen generate
+# Permit generated FFI boilerplate under sahayak-bridge's crate-level #![deny(unsafe_code)]
+sed -i -E 's/^([[:space:]]*(pub[[:space:]]+)?mod[[:space:]]+frb_generated;)/#[allow(unsafe_code, missing_debug_implementations)]\n\1/' rust/bridge/src/lib.rs
+flutter gen-l10n
 cd rust
 cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 \
   -o ../android/app/src/main/jniLibs build --release --package sahayak-bridge
 cd ..
-flutter pub get
-flutter_rust_bridge_codegen generate
-flutter gen-l10n
 flutter build apk --release --split-per-abi
 ```
 
