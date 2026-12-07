@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
 
 /// Combined view model pairing secret-free account metadata with its live OTP.
 @immutable
@@ -114,11 +115,65 @@ String formatGroupedOtpCode(String rawCode) {
   return trimmed;
 }
 
-/// Pure filtering and sorting: pinned accounts first, then alphabetical issuer/name.
+/// Formats raw OTP digits according to the user's selected [digitStyle].
+String formatOtpCode(String rawCode, {required OtpDigitStyle digitStyle}) {
+  final trimmed = rawCode.replaceAll(' ', '');
+  return switch (digitStyle) {
+    OtpDigitStyle.grouped => formatGroupedOtpCode(trimmed),
+    OtpDigitStyle.continuous => trimmed,
+  };
+}
+
+/// Formats a privacy-masked placeholder matching [digits] and [digitStyle]
+/// without ever referencing the actual OTP digits.
+String formatMaskedOtpCode({
+  required int digits,
+  required OtpDigitStyle digitStyle,
+}) {
+  const dot = '\u2022';
+  final count = digits > 0 ? digits : 6;
+  if (digitStyle == OtpDigitStyle.continuous) {
+    return dot * count;
+  }
+  if (count == 6) {
+    return '${dot * 3} ${dot * 3}';
+  }
+  if (count == 8) {
+    return '${dot * 4} ${dot * 4}';
+  }
+  if (count == 7) {
+    return '${dot * 3} ${dot * 4}';
+  }
+  return dot * count;
+}
+
+/// Derives a crisp 1–2 character uppercase monogram for an account avatar badge.
+String issuerMonogram(String issuer, String accountName) {
+  final source = issuer.trim().isNotEmpty ? issuer.trim() : accountName.trim();
+  if (source.isEmpty) {
+    return '?';
+  }
+  final tokens = source
+      .split(RegExp(r'[\s._\-+@:/]+'))
+      .where((token) => token.isNotEmpty)
+      .toList(growable: false);
+  if (tokens.length >= 2) {
+    final first = String.fromCharCode(tokens[0].runes.first);
+    final second = String.fromCharCode(tokens[1].runes.first);
+    return '$first$second'.toUpperCase();
+  }
+  final runes = tokens.isNotEmpty ? tokens.first.runes : source.runes;
+  final takeTwo = runes.take(2).map(String.fromCharCode).join();
+  return takeTwo.toUpperCase();
+}
+
+/// Pure filtering and sorting: pinned accounts always remain first, followed by
+/// deterministic case-insensitive ordering according to [sortOrder].
 List<AccountOtpView> filterAndSortAccounts({
   required List<AccountOtpView> items,
   required String query,
   required String? selectedTag,
+  AccountSortOrder sortOrder = AccountSortOrder.issuerAsc,
 }) {
   final normalizedQuery = query.trim().toLowerCase();
   final filtered = items.where((item) {
@@ -141,13 +196,26 @@ List<AccountOtpView> filterAndSortAccounts({
     if (a.account.pinned != b.account.pinned) {
       return a.account.pinned ? -1 : 1;
     }
-    final issuerCmp = a.account.issuer.toLowerCase().compareTo(
-      b.account.issuer.toLowerCase(),
-    );
-    if (issuerCmp != 0) return issuerCmp;
-    return a.account.accountName.toLowerCase().compareTo(
-      b.account.accountName.toLowerCase(),
-    );
+    final issuerA = a.account.issuer.toLowerCase();
+    final issuerB = b.account.issuer.toLowerCase();
+    final accountA = a.account.accountName.toLowerCase();
+    final accountB = b.account.accountName.toLowerCase();
+
+    final primaryCmp = switch (sortOrder) {
+      AccountSortOrder.issuerAsc => issuerA.compareTo(issuerB),
+      AccountSortOrder.issuerDesc => issuerB.compareTo(issuerA),
+      AccountSortOrder.accountAsc => accountA.compareTo(accountB),
+    };
+    if (primaryCmp != 0) return primaryCmp;
+
+    final secondaryCmp = switch (sortOrder) {
+      AccountSortOrder.issuerAsc ||
+      AccountSortOrder.issuerDesc => accountA.compareTo(accountB),
+      AccountSortOrder.accountAsc => issuerA.compareTo(issuerB),
+    };
+    if (secondaryCmp != 0) return secondaryCmp;
+
+    return a.account.id.compareTo(b.account.id);
   });
 
   return filtered;

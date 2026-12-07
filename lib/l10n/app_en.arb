@@ -120,6 +120,40 @@
       }
     }
   },
+  "homeAccountHeaderSemantic": "{issuer}, account {accountName}",
+  "@homeAccountHeaderSemantic": {
+    "placeholders": {
+      "issuer": {
+        "type": "String"
+      },
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "homeCopyCodeSemantic": "Copy verification code for {issuer}, {accountName}",
+  "@homeCopyCodeSemantic": {
+    "placeholders": {
+      "issuer": {
+        "type": "String"
+      },
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRevealCodeSemantic": "Reveal hidden verification code for {issuer}, {accountName}",
+  "@homeRevealCodeSemantic": {
+    "placeholders": {
+      "issuer": {
+        "type": "String"
+      },
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "homeCodeHiddenSemantic": "Verification code hidden. Tap to reveal.",
   "homeDeleteConfirmTitle": "Delete {issuer}?",
   "@homeDeleteConfirmTitle": {
     "placeholders": {
@@ -196,10 +230,13 @@
     }
   },
 
-  "settingsTitle": "Settings & Backup",
+  "settingsTitle": "Settings",
   "settingsSectionSecurity": "Security",
   "settingsSectionBackup": "Encrypted Backup (.sahayak)",
+  "settingsSectionManageData": "Manage Your Data",
   "settingsSectionAppearance": "Appearance",
+  "settingsSectionSupport": "Support",
+  "settingsSectionShare": "Share",
   "settingsSectionAbout": "Privacy & Audit",
   "settingsBiometricTitle": "Biometric unlock",
   "settingsBiometricSubtitle": "Bind vault key to Android Keystore (StrongBox / TEE). Invalidates if new biometrics are enrolled.",
@@ -209,9 +246,14 @@
   "settingsBiometricEnabledSnackbar": "Biometric unlock enabled.",
   "settingsBiometricDisabledSnackbar": "Biometric unlock disabled and vault re-sealed.",
   "settingsAutoLockTitle": "Auto-lock timeout",
-  "settingsAutoLockImmediate": "Immediately on background",
-  "settingsAutoLock1Min": "After 1 minute",
-  "settingsAutoLock5Min": "After 5 minutes",
+  "settingsAutoLockImmediate": "Immediate",
+  "settingsAutoLock30Sec": "30 seconds",
+  "settingsAutoLock1Min": "1 minute",
+  "settingsAutoLock5Min": "5 minutes",
+  "settingsHideCodesTitle": "Hide codes",
+  "settingsHideCodesSubtitle": "Mask digits until tapped. Revealed codes hide automatically after 5 seconds and on lock.",
+  "settingsLocalBackupsSyncTitle": "Local backups & offline sync",
+  "settingsLocalBackupsSyncSubtitle": "Save encrypted .sahayak files into a Syncthing, Nextcloud, or user-synced folder via Android SAF while keeping Sahayak 100% offline.",
   "settingsChangePasswordTitle": "Change master password",
   "settingsChangePasswordSubtitle": "Re-wraps vault DEK with a fresh Argon2id salt and full payload re-seal.",
   "settingsCurrentPasswordLabel": "Current master password",
@@ -223,7 +265,7 @@
   "settingsExportConfirmTitle": "Confirm master password",
   "settingsExportConfirmBody": "Enter your master password to seal a portable encrypted .sahayak backup.",
   "settingsExportSuccessSnackbar": "Encrypted backup saved successfully.",
-  "settingsImportBackupTitle": "Restore / Merge encrypted backup",
+  "settingsImportBackupTitle": "Import / restore backup",
   "settingsImportBackupSubtitle": "Inspect a .sahayak file and choose Merge or Replace.",
   "settingsImportPasswordTitle": "Decrypt backup file",
   "settingsImportPasswordLabel": "Backup master password",
@@ -267,13 +309,52 @@
   "settingsThemeAmoled": "AMOLED Black",
   "settingsDynamicColorTitle": "Material You dynamic color",
   "settingsDynamicColorSubtitle": "Adapt accents from device wallpaper on Android 12+.",
+  "settingsSearchPositionTitle": "Search bar position",
+  "settingsSearchPositionTop": "Top",
+  "settingsSearchPositionBottom": "Bottom",
+  "settingsDigitStyleTitle": "Digit style",
+  "settingsDigitStyleGrouped": "Grouped (123 456)",
+  "settingsDigitStyleContinuous": "Continuous (123456)",
+  "settingsSortOrderTitle": "Sorting",
+  "settingsSortIssuerAsc": "Issuer (A–Z)",
+  "settingsSortIssuerDesc": "Issuer (Z–A)",
+  "settingsSortAccountAsc": "Account (A–Z)",
+  "settingsAnimateCodeTitle": "Animate code change",
+  "settingsAnimateCodeSubtitle": "Subtle transition when verification codes roll over to a new period.",
   "settingsDensityTitle": "Card density",
   "settingsDensityComfortable": "Comfortable",
   "settingsDensityCompact": "Compact",
   "settingsPrivacyToggleTitle": "Mask codes by default",
   "settingsPrivacyToggleSubtitle": "Require tapping an account card to reveal its digits.",
+  "settingsHowToUseTitle": "How to use",
+  "settingsHowToUseSubtitle": "Offline guide to QR scanning, biometrics, backups, and device transfers.",
+  "settingsFeedbackTitle": "Feedback & bug reports",
+  "settingsFeedbackSubtitle": "Open GitHub Issues in your browser to report bugs or request features.",
+  "settingsCopyDiagnosticsTitle": "Copy diagnostic info",
+  "settingsCopyDiagnosticsSubtitle": "Copy non-sensitive app and device configuration for bug reports. Never includes vault data or secrets.",
+  "settingsDiagnosticsCopiedSnackbar": "Diagnostic info copied (no vault data or secrets included).",
+  "settingsInviteFriendTitle": "Invite a friend",
+  "settingsInviteFriendSubtitle": "Share Sahayak's open-source repository via Android's share sheet.",
+  "settingsInviteFriendSubject": "Sahayak — Offline Open-Source 2FA Authenticator",
+  "settingsInviteFriendMessage": "Check out Sahayak, an offline-first, open-source 2FA authenticator for Android with a pure Rust cryptographic core and zero internet permission: https://github.com/BitDevCode/Sahayak-Authenticator",
+  "settingsRateStarTitle": "Rate / star Sahayak",
+  "settingsRateStarSubtitle": "Visit the open-source repository on GitHub.",
+  "settingsBrowserUnavailableSnackbar": "Could not open link in browser.",
+  "settingsShareUnavailableSnackbar": "Could not open Android share sheet.",
   "settingsAboutTitle": "Sahayak v1.0.0 (GPL-3.0)",
   "settingsAboutSubtitle": "Zero INTERNET permission · Zero telemetry · Pure RustCrypto core",
+
+  "howToUseTitle": "How to Use Sahayak",
+  "howToUseAddAccountsTitle": "1. Adding accounts",
+  "howToUseAddAccountsBody": "Tap Add account on Vault Home to open the full-screen offline QR scanner. You can toggle the flashlight, pick an existing QR screenshot via Android's zero-permission Photo Picker (QR image), or enter an RFC 4648 Base32 secret key manually.",
+  "howToUseCopyHideTitle": "2. Tap-to-copy & Hide codes",
+  "howToUseCopyHideBody": "Tap any account card to copy its verification code. Copied codes are flagged as sensitive on Android 13+ and cleared automatically after 30 seconds. Enable Hide codes in Security (or via the eye icon) to mask digits until tapped; revealed codes hide automatically after 5 seconds and whenever the vault locks.",
+  "howToUseLockTitle": "3. Biometrics & auto-lock",
+  "howToUseLockBody": "Enable Biometric unlock in Security to bind a hardware-backed Android Keystore key (StrongBox / TEE). Choose an Auto-lock timeout (Immediate, 30 seconds, 1 minute, or 5 minutes) to balance security and convenience. Manual Lock always locks and wipes vault memory immediately.",
+  "howToUseBackupTitle": "4. Encrypted backups & offline sync",
+  "howToUseBackupBody": "Export an encrypted .sahayak backup via Manage Your Data. Your master password is required to seal the file, and device-local biometric keys are stripped automatically. To sync across devices without giving Sahayak internet access, save backups into a Syncthing or Nextcloud local folder via Android SAF.",
+  "howToUseTransferTitle": "5. Transferring to a new device",
+  "howToUseTransferBody": "Copy your encrypted .sahayak file to the new device (USB, Syncthing, or local storage), install Sahayak, and choose Restore from .sahayak backup on first launch—or use Import / restore backup in Settings to Merge or Replace an existing vault.",
 
   "errorVaultAlreadyExists": "A vault already exists on this device.",
   "errorVaultNotFound": "No vault file was found.",

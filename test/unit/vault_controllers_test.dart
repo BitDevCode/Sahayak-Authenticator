@@ -11,6 +11,9 @@ import 'package:sahayak/features/account_editor/data/qr_image_decoder.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_controller.dart';
 import 'package:sahayak/features/auth_lock/domain/vault_session_state.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
+import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
+import 'package:sahayak/features/settings_backup/domain/diagnostic_info.dart';
+import 'package:sahayak/features/settings_backup/presentation/app_preferences_controller.dart';
 import 'package:sahayak/features/settings_backup/presentation/settings_backup_controller.dart';
 import 'package:sahayak/features/vault_home/domain/vault_home_state.dart';
 import 'package:sahayak/features/vault_home/presentation/vault_home_controller.dart';
@@ -478,6 +481,203 @@ void main() {
         final saved = await editor.saveFromUri(uri!);
         expect(saved?.issuer, 'GitHub');
         expect(bridge.accounts.length, 1);
+      },
+    );
+  });
+
+  group('Pass B preferences, formatting, sorting & diagnostics', () {
+    test(
+      'AppPreferencesNotifier persists all Pass B settings across container reloads',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+
+        final containerA = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(containerA.dispose);
+
+        final notifier = containerA.read(appPreferencesProvider.notifier);
+        await notifier.setThemePreference(AppThemePreference.amoled);
+        await notifier.setDynamicColorEnabled(enabled: false);
+        await notifier.setSearchBarPosition(SearchBarPosition.bottom);
+        await notifier.setDigitStyle(OtpDigitStyle.continuous);
+        await notifier.setSortOrder(AccountSortOrder.issuerDesc);
+        await notifier.setAnimateCodeChange(enabled: false);
+        await notifier.setHideCodes(enabled: true);
+        await notifier.setAutoLockOption(AutoLockOption.thirtySeconds);
+        await notifier.setCardDensity(CardDensity.compact);
+
+        final containerB = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(containerB.dispose);
+
+        final restored = containerB.read(appPreferencesProvider);
+        expect(restored.themePreference, AppThemePreference.amoled);
+        expect(restored.dynamicColorEnabled, isFalse);
+        expect(restored.searchBarPosition, SearchBarPosition.bottom);
+        expect(restored.digitStyle, OtpDigitStyle.continuous);
+        expect(restored.sortOrder, AccountSortOrder.issuerDesc);
+        expect(restored.animateCodeChange, isFalse);
+        expect(restored.hideCodes, isTrue);
+        expect(restored.autoLockOption, AutoLockOption.thirtySeconds);
+        expect(restored.cardDensity, CardDensity.compact);
+      },
+    );
+
+    test(
+      'formatOtpCode, formatMaskedOtpCode, issuerMonogram, and filterAndSortAccounts cover all modes',
+      () {
+        expect(
+          formatOtpCode('482910', digitStyle: OtpDigitStyle.grouped),
+          '482 910',
+        );
+        expect(
+          formatOtpCode('482910', digitStyle: OtpDigitStyle.continuous),
+          '482910',
+        );
+        expect(
+          formatOtpCode('48291034', digitStyle: OtpDigitStyle.grouped),
+          '4829 1034',
+        );
+        expect(
+          formatOtpCode('48291034', digitStyle: OtpDigitStyle.continuous),
+          '48291034',
+        );
+
+        expect(
+          formatMaskedOtpCode(digits: 6, digitStyle: OtpDigitStyle.grouped),
+          '••• •••',
+        );
+        expect(
+          formatMaskedOtpCode(digits: 6, digitStyle: OtpDigitStyle.continuous),
+          '••••••',
+        );
+        expect(
+          formatMaskedOtpCode(digits: 8, digitStyle: OtpDigitStyle.grouped),
+          '•••• ••••',
+        );
+        expect(
+          formatMaskedOtpCode(digits: 8, digitStyle: OtpDigitStyle.continuous),
+          '••••••••',
+        );
+
+        expect(issuerMonogram('Proton Mail', 'a@b.org'), 'PM');
+        expect(issuerMonogram('GitHub', 'dev@example.org'), 'GI');
+        expect(issuerMonogram('', 'alice@example.org'), 'AE');
+        expect(issuerMonogram('', ''), '?');
+
+        AccountOtpView makeItem({
+          required String id,
+          required String issuer,
+          required String accountName,
+          bool pinned = false,
+        }) => AccountOtpView(
+          account: AccountSummary(
+            id: id,
+            issuer: issuer,
+            accountName: accountName,
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: const [],
+            pinned: pinned,
+            updatedAt: 1765000000,
+          ),
+          liveOtp: LiveOtp(
+            accountId: id,
+            formattedCode: '123 456',
+            rawCode: '123456',
+            periodSeconds: 30,
+            remainingSeconds: 20,
+            progress: 20 / 30,
+            isExpiringSoon: false,
+          ),
+        );
+
+        final items = [
+          makeItem(id: '1', issuer: 'Zeta', accountName: 'alpha@example.org'),
+          makeItem(id: '2', issuer: 'Beta', accountName: 'zulu@example.org'),
+          makeItem(
+            id: '3',
+            issuer: 'Gamma',
+            accountName: 'mid@example.org',
+            pinned: true,
+          ),
+        ];
+
+        final asc = filterAndSortAccounts(
+          items: items,
+          query: '',
+          selectedTag: null,
+          sortOrder: AccountSortOrder.issuerAsc,
+        );
+        expect(asc.map((e) => e.account.issuer).toList(), [
+          'Gamma',
+          'Beta',
+          'Zeta',
+        ]);
+
+        final desc = filterAndSortAccounts(
+          items: items,
+          query: '',
+          selectedTag: null,
+          sortOrder: AccountSortOrder.issuerDesc,
+        );
+        expect(desc.map((e) => e.account.issuer).toList(), [
+          'Gamma',
+          'Zeta',
+          'Beta',
+        ]);
+
+        final byAccount = filterAndSortAccounts(
+          items: items,
+          query: '',
+          selectedTag: null,
+          sortOrder: AccountSortOrder.accountAsc,
+        );
+        expect(byAccount.map((e) => e.account.accountName).toList(), [
+          'mid@example.org',
+          'alpha@example.org',
+          'zulu@example.org',
+        ]);
+      },
+    );
+
+    test(
+      'formatDiagnosticInfo includes non-sensitive environment metadata and zero secrets',
+      () {
+        final report = formatDiagnosticInfo(
+          diagnostics: const DeviceDiagnostics(
+            androidSdkInt: 35,
+            primaryAbi: 'armeabi-v7a',
+          ),
+          prefs: const AppPreferences(
+            themePreference: AppThemePreference.amoled,
+            autoLockOption: AutoLockOption.thirtySeconds,
+            privacyMaskByDefault: true,
+            searchBarPosition: SearchBarPosition.bottom,
+            digitStyle: OtpDigitStyle.continuous,
+            sortOrder: AccountSortOrder.accountAsc,
+            animateCodeChange: false,
+          ),
+          biometricEnabled: true,
+        );
+
+        expect(report, contains('App Version: 1.0.0+1'));
+        expect(report, contains('Android SDK: API 35'));
+        expect(report, contains('Primary ABI: armeabi-v7a'));
+        expect(report, contains('Theme: amoled'));
+        expect(report, contains('Auto-Lock: thirtySeconds'));
+        expect(report, contains('Biometric Unlock: enabled'));
+        expect(report, contains('Hide Codes: true'));
+        expect(report, contains('Search Bar Position: bottom'));
+        expect(report, contains('Digit Style: continuous'));
+        expect(report, contains('Sort Order: accountAsc'));
+        expect(report, contains('Animate Code Change: false'));
       },
     );
   });

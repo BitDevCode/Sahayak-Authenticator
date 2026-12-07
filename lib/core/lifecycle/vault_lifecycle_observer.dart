@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_controller.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
 import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
@@ -36,13 +37,15 @@ Future<void> lockAndPurgeWithRef(WidgetRef ref) async {
   await ref.read(vaultSessionProvider.notifier).lockNow();
 }
 
-/// Observes `AppLifecycleState.paused` / `AppLifecycleState.hidden` and
-/// configurable inactivity timeouts to immediately stop OTP timers, purge
-/// unlocked Riverpod state, zeroize Rust vault memory, and redirect to `/lock`.
-///
-/// Explicitly ignores `AppLifecycleState.inactive` alone so Android system
-/// overlays (biometric prompts, camera permission dialogs, notification shade)
-/// never trigger false lockouts while `FLAG_SECURE` remains active.
+/// Observes `AppLifecycleState.hidden` / `AppLifecycleState.paused` and
+/// configurable auto-lock timeouts (`immediate`, `30s`, `1m`, `5m`):
+/// - When set to `immediate`, locks and zeroizes Rust vault memory immediately
+///   upon backgrounding.
+/// - When set to `30s` / `1m` / `5m`, records the background timestamp and
+///   locks on timer expiry or on `resumed` if elapsed time >= timeout.
+/// - Explicitly ignores `AppLifecycleState.inactive` alone so Android system
+///   overlays (biometric prompts, camera permission dialogs, notification shade)
+///   never trigger false lockouts while `FLAG_SECURE` remains active.
 class VaultLifecycleObserver extends ConsumerStatefulWidget {
   const VaultLifecycleObserver({required this.child, super.key});
 
@@ -56,6 +59,8 @@ class VaultLifecycleObserver extends ConsumerStatefulWidget {
 class _VaultLifecycleObserverState extends ConsumerState<VaultLifecycleObserver>
     with WidgetsBindingObserver {
   Timer? _inactivityTimer;
+  Timer? _backgroundLockTimer;
+  int? _backgroundedAtUnixS;
 
   @override
   void initState() {
@@ -66,22 +71,75 @@ class _VaultLifecycleObserverState extends ConsumerState<VaultLifecycleObserver>
   @override
   void dispose() {
     _inactivityTimer?.cancel();
+    _backgroundLockTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      _inactivityTimer?.cancel();
-      unawaited(_lockAndPurge());
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _handleBackgrounded();
     } else if (state == AppLifecycleState.resumed) {
-      final isUnlocked = ref.read(vaultSessionProvider).value?.isUnlocked;
-      if (isUnlocked == true) {
-        ref.read(totpClockProvider.notifier).syncNow();
+      _handleResumed();
+    }
+  }
+
+  void _handleBackgrounded() {
+    _inactivityTimer?.cancel();
+    final session = ref.read(vaultSessionProvider).value;
+    if (session == null || !session.isUnlocked) {
+      _clearBackgroundTracking();
+      return;
+    }
+
+    final option = ref.read(appPreferencesProvider).autoLockOption;
+    if (option == AutoLockOption.immediate) {
+      _clearBackgroundTracking();
+      unawaited(_lockAndPurge());
+      return;
+    }
+
+    // Preserve the earliest background timestamp across hidden -> paused.
+    if (_backgroundedAtUnixS == null) {
+      _backgroundedAtUnixS = ref.read(unixClockProvider)();
+      _backgroundLockTimer?.cancel();
+      _backgroundLockTimer = Timer(option.inactivityDuration, () {
+        if (mounted) {
+          _clearBackgroundTracking();
+          unawaited(_lockAndPurge());
+        }
+      });
+    }
+  }
+
+  void _handleResumed() {
+    final bgAt = _backgroundedAtUnixS;
+    _clearBackgroundTracking();
+
+    final isUnlocked = ref.read(vaultSessionProvider).value?.isUnlocked == true;
+    if (!isUnlocked) return;
+
+    final option = ref.read(appPreferencesProvider).autoLockOption;
+    if (bgAt != null) {
+      final elapsedS = ref.read(unixClockProvider)() - bgAt;
+      if (option == AutoLockOption.immediate ||
+          elapsedS < 0 ||
+          elapsedS >= option.inactivityDuration.inSeconds) {
+        unawaited(_lockAndPurge());
+        return;
       }
     }
+
+    ref.read(totpClockProvider.notifier).syncNow();
+    _resetInactivityTimer(option, true);
+  }
+
+  void _clearBackgroundTracking() {
+    _backgroundLockTimer?.cancel();
+    _backgroundLockTimer = null;
+    _backgroundedAtUnixS = null;
   }
 
   void _resetInactivityTimer(AutoLockOption option, bool isUnlocked) {
@@ -97,6 +155,7 @@ class _VaultLifecycleObserverState extends ConsumerState<VaultLifecycleObserver>
   }
 
   Future<void> _lockAndPurge() async {
+    _clearBackgroundTracking();
     final session = ref.read(vaultSessionProvider).value;
     if (session == null || !session.isUnlocked) return;
     await lockAndPurgeWithRef(ref);
@@ -111,6 +170,9 @@ class _VaultLifecycleObserverState extends ConsumerState<VaultLifecycleObserver>
       vaultSessionProvider.select((s) => s.value?.isUnlocked ?? false),
     );
 
+    if (!isUnlocked) {
+      _clearBackgroundTracking();
+    }
     _resetInactivityTimer(autoLockOption, isUnlocked);
 
     return Listener(

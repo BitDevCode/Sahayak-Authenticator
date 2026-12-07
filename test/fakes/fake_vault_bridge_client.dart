@@ -449,6 +449,10 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
     ),
     this.activeAlias = 'sahayak_bio_v1_active',
     this.nextCameraPermissionStatus = CameraPermissionStatus.granted,
+    this.deviceDiagnostics = const DeviceDiagnostics(
+      androidSdkInt: 34,
+      primaryAbi: 'arm64-v8a',
+    ),
   });
 
   DeviceBiometricCapability capability;
@@ -456,11 +460,18 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   BiometricOutcome nextBiometricEnableOutcome;
   String? activeAlias;
   CameraPermissionStatus nextCameraPermissionStatus;
+  DeviceDiagnostics deviceDiagnostics;
+  bool nextOpenExternalUrlResult = true;
+  bool nextShareTextResult = true;
   Uint8List? nextSafImportBytes;
   Uint8List? nextQrImageBytes;
 
   String? lastCopiedCode;
+  String? lastCopiedPlainText;
   String? lastExportedFileName;
+  String? lastOpenedUrl;
+  String? lastSharedText;
+  String? lastSharedSubject;
   int clearClipboardCallCount = 0;
   final List<String> callLog = <String>[];
   final List<String> cleanedAliases = <String>[];
@@ -551,6 +562,36 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   Future<CameraPermissionStatus> requestCameraPermission() async {
     callLog.add('requestCameraPermission');
     return nextCameraPermissionStatus;
+  }
+
+  @override
+  Future<bool> openExternalUrl({required String url}) async {
+    lastOpenedUrl = url;
+    callLog.add('openExternalUrl:$url');
+    return nextOpenExternalUrlResult;
+  }
+
+  @override
+  Future<bool> shareText({
+    required String text,
+    required String subject,
+  }) async {
+    lastSharedText = text;
+    lastSharedSubject = subject;
+    callLog.add('shareText');
+    return nextShareTextResult;
+  }
+
+  @override
+  Future<DeviceDiagnostics> getDeviceDiagnostics() async {
+    callLog.add('getDeviceDiagnostics');
+    return deviceDiagnostics;
+  }
+
+  @override
+  Future<void> copyPlainText({required String text}) async {
+    lastCopiedPlainText = text;
+    callLog.add('copyPlainText');
   }
 }
 

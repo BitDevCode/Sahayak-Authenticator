@@ -85,3 +85,21 @@
 - [x] **Automated Regression Tests**:
   - Added unit & widget regression tests covering Lock → Re-unlock → TOTP step rollover, zero intermediate FFI ticks, `inactive` vs `paused` lifecycle behavior, full-screen QR scanner default flow, and camera-denied fallback.
 
+---
+
+## Pass B — Vault UI/UX Polish & Categorized Offline-First Settings — COMPLETE
+
+- [x] **Local Preferences & Configurable Auto-Lock Timeout**:
+  - Persisted `themeMode` (`system` | `light` | `dark` | `amoled`), `searchBarPosition` (`top` | `bottom`), `digitStyle` (`grouped` | `continuous`), `sortOrder` (`issuerAsc` | `issuerDesc` | `accountAsc`), `animateCodeChange`, `hideCodes`, and `autoLockTimeout` (`immediate` | `30s` | `1m` | `5m`) locally via `SharedPreferences`.
+  - Wired `AutoLockOption` into `VaultLifecycleObserver` (`hidden`/`paused` immediate lock vs elapsed background timer/resume check while ignoring `inactive` alone; manual Lock always locks immediately).
+- [x] **Vault Home UI/UX Refresh (`lib/features/vault_home/`)**:
+  - Added circular issuer monogram badges, crisp M3 tonal account cards, grouped/continuous tabular monospace OTP formatting, lightweight single-child fade+micro-slide code transition (`_AnimatedOtpCodeText`, zero `BackdropFilter`), tap-to-copy visual confirmation, configurable Top/Bottom search bar dock, deterministic sorting, and Hide Codes with 5-second auto-rehide + non-leaking accessibility `Semantics`.
+- [x] **Categorized Offline-First Settings & Offline Guide (`lib/features/settings_backup/`)**:
+  - Organized Settings into **Security**, **Appearance**, **Manage Your Data**, **Support**, and **Share** plus the **Privacy & Audit** footer.
+  - Added dedicated offline **How to Use** screen (`/settings/how-to-use`) and strictly zero-secret **Copy diagnostic info** helper (`formatDiagnosticInfo`).
+- [x] **Zero-Permission Android Platform Helpers (`MainActivity.kt` & `PlatformIntentHelper.kt`)**:
+  - Added `openExternalUrl` (guarded by `ExternalUrlValidator.isAllowedHttpsUrl`), `shareText` (`Intent.createChooser`), and `getDeviceDiagnostics` (`Build.VERSION.SDK_INT`, primary ABI) with zero new manifest permissions and zero new third-party dependencies.
+- [x] **Automated Flutter & Kotlin Tests**:
+  - Added unit tests (`vault_controllers_test.dart`), widget tests (`vault_flows_widget_test.dart`), and Kotlin JVM unit tests (`ExternalUrlValidatorTest.kt`) covering preference persistence, Hide Codes 5s auto-rehide & semantics non-leakage, bottom search dock, digit styles, sorting, How to Use navigation, zero-secret diagnostics, Share/Support intents, 30s auto-lock timeout, and HTTPS URL validation.
+
+

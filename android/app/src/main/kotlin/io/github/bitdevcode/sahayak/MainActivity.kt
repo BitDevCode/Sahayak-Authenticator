@@ -1,7 +1,11 @@
 package io.github.bitdevcode.sahayak
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.result.ActivityResultLauncher
@@ -96,6 +100,9 @@ class MainActivity : FlutterFragmentActivity() {
             "importBackupViaSaf" -> handleImportBackupViaSaf(result)
             "pickQrImageViaPhotoPicker" -> handlePickQrImageViaPhotoPicker(result)
             "requestCameraPermission" -> handleRequestCameraPermission(result)
+            "openExternalUrl" -> handleOpenExternalUrl(call, result)
+            "shareText" -> handleShareText(call, result)
+            "getDeviceDiagnostics" -> handleGetDeviceDiagnostics(result)
             else -> result.notImplemented()
         }
     }
@@ -119,6 +126,60 @@ class MainActivity : FlutterFragmentActivity() {
         }
         pendingCameraPermissionResult = result
         cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    private fun handleOpenExternalUrl(call: MethodCall, result: MethodChannel.Result) {
+        val url = call.argument<String>("url")
+        if (!ExternalUrlValidator.isAllowedHttpsUrl(url)) {
+            result.success(false)
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(intent)
+            result.success(true)
+        } catch (_: ActivityNotFoundException) {
+            result.success(false)
+        } catch (_: SecurityException) {
+            result.success(false)
+        }
+    }
+
+    private fun handleShareText(call: MethodCall, result: MethodChannel.Result) {
+        val text = call.argument<String>("text")
+        val subject = call.argument<String>("subject") ?: ""
+        if (text.isNullOrBlank()) {
+            result.success(false)
+            return
+        }
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (subject.isNotBlank()) {
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+            }
+        }
+        val chooser = Intent.createChooser(sendIntent, subject.ifBlank { null }).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(chooser)
+            result.success(true)
+        } catch (_: ActivityNotFoundException) {
+            result.success(false)
+        }
+    }
+
+    private fun handleGetDeviceDiagnostics(result: MethodChannel.Result) {
+        val primaryAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+        result.success(
+            mapOf(
+                "androidSdkInt" to Build.VERSION.SDK_INT,
+                "primaryAbi" to primaryAbi,
+            ),
+        )
     }
 
     private fun handleSetFlagSecure(call: MethodCall, result: MethodChannel.Result) {

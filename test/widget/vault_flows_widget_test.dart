@@ -207,8 +207,20 @@ void main() {
       // Verify zero overflow exceptions at 2.0x font scale.
       expect(tester.takeException(), isNull);
 
-      // Privacy mask hides codes initially.
-      expect(find.text('••• •••'), findsNWidgets(2));
+      // Privacy mask hides codes initially respecting digit count (6 vs 8) and
+      // never leaks raw OTP digits into the accessibility tree.
+      final semanticsHandle = tester.ensureSemantics();
+      addTearDown(semanticsHandle.dispose);
+
+      expect(find.text('••• •••'), findsOneWidget);
+      expect(find.text('•••• ••••'), findsOneWidget);
+      expect(find.text('482 910'), findsNothing);
+      expect(find.text('4829 1034'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('482')), findsNothing);
+      expect(
+        find.bySemanticsLabel('Verification code hidden. Tap to reveal.'),
+        findsAtLeastNWidgets(1),
+      );
 
       // First tap reveals the card code; second tap copies it via AndroidSecurityChannel.
       await tester.tap(find.byKey(const Key('account_card_acc-6')));
@@ -480,6 +492,390 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Categorized Settings live-updates AMOLED theme, bottom search bar, continuous digits, Z-A sort, and Hide Codes 5s auto-rehide',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-alpha',
+            issuer: 'AlphaCloud',
+            accountName: 'zulu@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+          AccountSummary(
+            id: 'acc-zeta',
+            issuer: 'ZetaMail',
+            accountName: 'alice@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+        initialLiveOtps: const {
+          'acc-alpha': LiveOtp(
+            accountId: 'acc-alpha',
+            formattedCode: '111 222',
+            rawCode: '111222',
+            periodSeconds: 30,
+            remainingSeconds: 20,
+            progress: 20 / 30,
+            isExpiringSoon: false,
+          ),
+          'acc-zeta': LiveOtp(
+            accountId: 'acc-zeta',
+            formattedCode: '999 888',
+            rawCode: '999888',
+            periodSeconds: 30,
+            remainingSeconds: 20,
+            progress: 20 / 30,
+            isExpiringSoon: false,
+          ),
+        },
+      );
+      final security = FakeAndroidSecurityChannel();
+
+      await pumpApp(tester, bridge: bridge, security: security);
+
+      // Default top search bar and A-Z issuer order.
+      expect(
+        find.byKey(const Key('home_top_search_container')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('home_bottom_search_dock')), findsNothing);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('account_card_acc-alpha'))).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const Key('account_card_acc-zeta'))).dy,
+        ),
+      );
+
+      // Navigate to Settings tab.
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      final settingsScrollable = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+
+      // Verify categorized section headers exist.
+      expect(find.text('Security'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Appearance'),
+        200,
+        scrollable: settingsScrollable,
+      );
+      expect(find.text('Appearance'), findsOneWidget);
+
+      // Enable Hide Codes in Security.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_hide_codes_switch')),
+        -200,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(find.byKey(const Key('settings_hide_codes_switch')));
+      await tester.pumpAndSettle();
+
+      // Configure AMOLED theme, Bottom search bar, Continuous digits, Issuer (Z-A), and disable code animation.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_theme_amoled')),
+        200,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(find.byKey(const Key('settings_theme_amoled')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Bottom'),
+        200,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(find.text('Bottom'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_digit_style_continuous')),
+        200,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(
+        find.byKey(const Key('settings_digit_style_continuous')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_sort_order_dropdown')),
+        200,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(find.byKey(const Key('settings_sort_order_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Issuer (Z–A)').last);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_animate_code_switch')),
+        200,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(find.byKey(const Key('settings_animate_code_switch')));
+      await tester.pumpAndSettle();
+
+      // Switch back to Vault Home and verify every setting took live effect.
+      await tester.tap(find.text('Vault'));
+      await tester.pumpAndSettle();
+
+      // AMOLED Black theme uses true-black (#000000) surface.
+      final vaultTheme = Theme.of(
+        tester.element(find.byKey(const Key('home_bottom_search_dock'))),
+      );
+      expect(vaultTheme.colorScheme.surface, Colors.black);
+
+      expect(find.byKey(const Key('home_bottom_search_dock')), findsOneWidget);
+      expect(find.byKey(const Key('home_top_search_container')), findsNothing);
+
+      // Issuer (Z-A) puts ZetaMail above AlphaCloud.
+      expect(
+        tester.getTopLeft(find.byKey(const Key('account_card_acc-zeta'))).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const Key('account_card_acc-alpha'))).dy,
+        ),
+      );
+
+      // Hide Codes + Continuous digit style masks as 6 continuous dots with zero semantics leakage.
+      final semanticsHandle = tester.ensureSemantics();
+      addTearDown(semanticsHandle.dispose);
+
+      expect(find.text('••••••'), findsNWidgets(2));
+      expect(find.bySemanticsLabel(RegExp('999888|111222')), findsNothing);
+
+      // Tap to reveal shows continuous digits ('999888').
+      await tester.tap(find.byKey(const Key('account_card_acc-zeta')));
+      await tester.pump();
+      expect(find.text('999888'), findsOneWidget);
+
+      // After 5 seconds, revealed code automatically re-hides.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.text('999888'), findsNothing);
+      expect(find.text('••••••'), findsNWidgets(2));
+    },
+  );
+
+  testWidgets(
+    'Settings Support and Share open offline How to Use guide, copy zero-secret diagnostics, and dispatch HTTPS/share intents',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-secret',
+            issuer: 'PrivateBank',
+            accountName: 'vault-owner@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: ['Finance'],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+        initialLiveOtps: const {
+          'acc-secret': LiveOtp(
+            accountId: 'acc-secret',
+            formattedCode: '731 942',
+            rawCode: '731942',
+            periodSeconds: 30,
+            remainingSeconds: 20,
+            progress: 20 / 30,
+            isExpiringSoon: false,
+          ),
+        },
+      );
+      final security = FakeAndroidSecurityChannel();
+
+      await pumpApp(tester, bridge: bridge, security: security);
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      final settingsScrollable = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+
+      // Verify Manage Your Data, Support, and Share section headers.
+      await tester.scrollUntilVisible(
+        find.text('Manage Your Data'),
+        250,
+        scrollable: settingsScrollable,
+      );
+      expect(find.text('Manage Your Data'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_how_to_use_tile')),
+        250,
+        scrollable: settingsScrollable,
+      );
+      expect(find.text('Support'), findsOneWidget);
+
+      // Open offline How to Use guide screen.
+      await tester.tap(find.byKey(const Key('settings_how_to_use_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('how_to_use_screen')), findsOneWidget);
+      expect(find.text('1. Adding accounts'), findsOneWidget);
+      expect(find.text('2. Tap-to-copy & Hide codes'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Copy Diagnostic Info must NEVER include vault accounts, issuers, or OTPs.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_copy_diagnostics_tile')),
+        250,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(find.byKey(const Key('settings_copy_diagnostics_tile')));
+      await tester.pumpAndSettle();
+
+      final copied = security.lastCopiedPlainText;
+      expect(copied, isNotNull);
+      expect(copied, contains('App Version: 1.0.0+1'));
+      expect(copied, contains('Android SDK: API 34'));
+      expect(copied, contains('Primary ABI: arm64-v8a'));
+      expect(copied, isNot(contains('PrivateBank')));
+      expect(copied, isNot(contains('vault-owner@example.org')));
+      expect(copied, isNot(contains('731942')));
+      expect(copied, isNot(contains('731 942')));
+      expect(
+        find.text(
+          'Diagnostic info copied (no vault data or secrets included).',
+        ),
+        findsOneWidget,
+      );
+
+      // Feedback opens GitHub Issues.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_feedback_tile')),
+        -150,
+        scrollable: settingsScrollable,
+      );
+      await tester.tap(find.byKey(const Key('settings_feedback_tile')));
+      await tester.pump();
+      expect(
+        security.lastOpenedUrl,
+        'https://github.com/BitDevCode/Sahayak-Authenticator/issues',
+      );
+
+      // Share section: scroll to bottom footer so tiles sit well above any SnackBar.
+      await tester.scrollUntilVisible(
+        find.text('Sahayak v1.0.0 (GPL-3.0)'),
+        250,
+        scrollable: settingsScrollable,
+      );
+      expect(find.text('Share'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('settings_invite_friend_tile')));
+      await tester.pump();
+      expect(
+        security.lastSharedText,
+        contains('https://github.com/BitDevCode/Sahayak-Authenticator'),
+      );
+
+      await tester.tap(find.byKey(const Key('settings_rate_star_tile')));
+      await tester.pump();
+      expect(
+        security.lastOpenedUrl,
+        'https://github.com/BitDevCode/Sahayak-Authenticator',
+      );
+    },
+  );
+
+  testWidgets(
+    'Auto-lock timeout of 30 seconds keeps vault unlocked under 30s and locks after 30s elapsed',
+    (tester) async {
+      var nowUnixS = 1765000000;
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-1',
+            issuer: 'GitHub',
+            accountName: 'bitdevcode@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+
+      await pumpApp(
+        tester,
+        bridge: bridge,
+        security: security,
+        initialPrefs: const {'sahayak_pref_auto_lock_option': 'thirtySeconds'},
+        clock: () => nowUnixS,
+      );
+
+      expect(find.text('GitHub'), findsOneWidget);
+
+      // Background for 10 seconds (< 30s timeout): vault remains unlocked on resume.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(bridge.isUnlocked, isTrue);
+
+      nowUnixS += 10;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(bridge.isUnlocked, isTrue);
+      expect(find.text('GitHub'), findsOneWidget);
+
+      // Background for 35 seconds (>= 30s timeout): vault locks cleanly to /lock.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+
+      nowUnixS += 35;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(bridge.isUnlocked, isFalse);
       expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
     },
   );

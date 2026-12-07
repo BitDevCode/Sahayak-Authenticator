@@ -28,6 +28,17 @@ final class BiometricOutcome {
   final String? message;
 }
 
+@immutable
+final class DeviceDiagnostics {
+  const DeviceDiagnostics({
+    required this.androidSdkInt,
+    required this.primaryAbi,
+  });
+
+  final int androidSdkInt;
+  final String primaryAbi;
+}
+
 /// Typed platform channel contract mirroring Android `MainActivity`'s
 /// `io.github.bitdevcode.sahayak/platform_security` MethodChannel.
 abstract interface class AndroidSecurityChannel {
@@ -75,6 +86,14 @@ abstract interface class AndroidSecurityChannel {
   Future<Uint8List?> pickQrImageViaPhotoPicker();
 
   Future<CameraPermissionStatus> requestCameraPermission();
+
+  Future<bool> openExternalUrl({required String url});
+
+  Future<bool> shareText({required String text, required String subject});
+
+  Future<DeviceDiagnostics> getDeviceDiagnostics();
+
+  Future<void> copyPlainText({required String text});
 }
 
 /// Production `MethodChannel` implementation talking to Kotlin security services.
@@ -298,6 +317,68 @@ final class MethodChannelAndroidSecurity implements AndroidSecurityChannel {
       return CameraPermissionStatus.unavailable;
     }
   }
+
+  @override
+  Future<bool> openExternalUrl({required String url}) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty) {
+      return false;
+    }
+    try {
+      final opened = await _channel.invokeMethod<bool>('openExternalUrl', {
+        'url': url,
+      });
+      return opened ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> shareText({
+    required String text,
+    required String subject,
+  }) async {
+    if (text.trim().isEmpty) return false;
+    try {
+      final shared = await _channel.invokeMethod<bool>('shareText', {
+        'text': text,
+        'subject': subject,
+      });
+      return shared ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<DeviceDiagnostics> getDeviceDiagnostics() async {
+    try {
+      final map = await _channel.invokeMapMethod<String, Object?>(
+        'getDeviceDiagnostics',
+      );
+      final sdk = map?['androidSdkInt'];
+      final abi = map?['primaryAbi'];
+      return DeviceDiagnostics(
+        androidSdkInt: sdk is int ? sdk : 0,
+        primaryAbi: abi is String && abi.isNotEmpty ? abi : 'unknown',
+      );
+    } on MissingPluginException {
+      return const DeviceDiagnostics(androidSdkInt: 0, primaryAbi: 'unknown');
+    } on PlatformException {
+      return const DeviceDiagnostics(androidSdkInt: 0, primaryAbi: 'unknown');
+    }
+  }
+
+  @override
+  Future<void> copyPlainText({required String text}) =>
+      Clipboard.setData(ClipboardData(text: text));
 
   BiometricOutcome _mapBiometricPlatformException(PlatformException ex) =>
       switch (ex.code) {

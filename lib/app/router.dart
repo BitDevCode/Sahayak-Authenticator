@@ -8,6 +8,7 @@ import 'package:sahayak/features/account_editor/presentation/add_account_scanner
 import 'package:sahayak/features/auth_lock/domain/vault_session_state.dart';
 import 'package:sahayak/features/auth_lock/presentation/lock_screen.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
+import 'package:sahayak/features/settings_backup/presentation/how_to_use_screen.dart';
 import 'package:sahayak/features/settings_backup/presentation/settings_backup_screen.dart';
 import 'package:sahayak/features/vault_home/presentation/vault_home_screen.dart';
 import 'package:sahayak/features/vault_setup/presentation/vault_setup_screen.dart';
@@ -60,6 +61,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/vault/add',
         builder: (context, state) => const AddAccountScannerScreen(),
+      ),
+      GoRoute(
+        path: '/settings/how-to-use',
+        builder: (context, state) => const HowToUseScreen(),
       ),
       ShellRoute(
         builder: (context, state, child) =>

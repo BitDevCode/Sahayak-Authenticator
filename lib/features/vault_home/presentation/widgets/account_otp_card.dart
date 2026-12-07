@@ -1,16 +1,21 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/app/theme/app_theme.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
 import 'package:sahayak/features/vault_home/domain/vault_home_state.dart';
 import 'package:sahayak/features/vault_home/presentation/vault_home_controller.dart';
 import 'package:sahayak/features/vault_home/presentation/widgets/countdown_ring.dart';
 import 'package:sahayak/l10n/generated/app_localizations.dart';
 
-/// Material 3 OTP account card supporting 200% font scale, grouped monospace
-/// tabular digits, privacy tap-to-reveal masking, tap-to-copy, and HOTP advance.
+/// Material 3 OTP account card supporting 200% font scale, circular issuer
+/// monogram badges, grouped/continuous monospace tabular digits, optional code
+/// rollover animation, tap-to-reveal privacy masking without accessibility
+/// leakage, tap-to-copy visual feedback, and HOTP advance.
 ///
 /// Isolates per-second TOTP countdown updates inside dedicated leaf `Consumer`
 /// + `RepaintBoundary` subtrees so ticking never rebuilds or repaints the full
@@ -24,6 +29,9 @@ class AccountOtpCard extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onIncrementHotp,
+    this.digitStyle = OtpDigitStyle.grouped,
+    this.animateCodeChange = true,
+    this.justCopied = false,
     super.key,
   });
 
@@ -31,6 +39,9 @@ class AccountOtpCard extends StatelessWidget {
   final int syncedAtUnixS;
   final bool isMasked;
   final bool compact;
+  final OtpDigitStyle digitStyle;
+  final bool animateCodeChange;
+  final bool justCopied;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onIncrementHotp;
@@ -43,17 +54,21 @@ class AccountOtpCard extends StatelessWidget {
     final account = item.account;
     final otp = item.liveOtp;
 
+    // Never place raw OTP digits into the widget or semantics tree while masked.
     final displayedCode = isMasked
-        ? l10n.homePrivacyMaskedCode
-        : (otp.formattedCode.isNotEmpty
-              ? otp.formattedCode
-              : formatGroupedOtpCode(otp.rawCode));
+        ? formatMaskedOtpCode(digits: account.digits, digitStyle: digitStyle)
+        : formatOtpCode(
+            otp.rawCode.isNotEmpty ? otp.rawCode : otp.formattedCode,
+            digitStyle: digitStyle,
+          );
 
     final cardPadding = compact ? AppSpacing.s12 : AppSpacing.s16;
+    final badgeSize = compact ? 36.0 : 40.0;
+    final monogram = issuerMonogram(account.issuer, account.accountName);
 
     return Semantics(
-      button: true,
-      label: l10n.homeAccountCardSemantic(account.issuer, account.accountName),
+      container: true,
+      explicitChildNodes: true,
       child: Card(
         key: Key('account_card_${account.id}'),
         clipBehavior: Clip.antiAlias,
@@ -67,52 +82,84 @@ class AccountOtpCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              if (account.pinned) ...[
-                                Icon(
-                                  Icons.push_pin,
-                                  size: 16,
-                                  color: colorScheme.primary,
-                                ),
-                                const SizedBox(width: AppSpacing.s4),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  account.issuer,
-                                  style: theme.textTheme.titleMedium,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                    ExcludeSemantics(
+                      child: SizedBox.square(
+                        dimension: badgeSize,
+                        child: DecoratedBox(
+                          key: Key('account_monogram_${account.id}'),
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: Text(
+                              monogram,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.s4),
-                          Text(
-                            account.accountName,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                              maxLines: 1,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.s12),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        label: l10n.homeAccountHeaderSemantic(
+                          account.issuer,
+                          account.accountName,
+                        ),
+                        excludeSemantics: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                if (account.pinned) ...[
+                                  Icon(
+                                    Icons.push_pin,
+                                    size: 16,
+                                    color: colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: AppSpacing.s4),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    account.issuer,
+                                    style: theme.textTheme.titleMedium,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.s4),
+                            Text(
+                              account.accountName,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.s12),
                     if (account.otpType == VaultOtpType.totp)
-                      _LiveTotpCountdownBadge(
-                        accountId: account.id,
-                        liveOtp: otp,
-                        periodSeconds: account.period,
-                        syncedAtUnixS: syncedAtUnixS,
-                        size: compact ? 40 : 44,
+                      RepaintBoundary(
+                        child: _LiveTotpCountdownBadge(
+                          accountId: account.id,
+                          liveOtp: otp,
+                          periodSeconds: account.period,
+                          syncedAtUnixS: syncedAtUnixS,
+                          size: compact ? 40 : 44,
+                        ),
                       )
                     else
                       IconButton.filledTonal(
@@ -127,24 +174,79 @@ class AccountOtpCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: _OtpCodeDisplay(
-                        accountId: account.id,
-                        displayedCode: displayedCode,
-                        liveOtp: otp,
-                        periodSeconds: account.period,
-                        syncedAtUnixS: syncedAtUnixS,
-                        isTotp: account.otpType == VaultOtpType.totp,
-                        isMasked: isMasked,
-                        compact: compact,
-                      ),
+                      child: isMasked
+                          ? Semantics(
+                              label: l10n.homeCodeHiddenSemantic,
+                              excludeSemantics: true,
+                              child: _OtpCodeDisplay(
+                                accountId: account.id,
+                                displayedCode: displayedCode,
+                                liveOtp: otp,
+                                periodSeconds: account.period,
+                                syncedAtUnixS: syncedAtUnixS,
+                                isTotp: account.otpType == VaultOtpType.totp,
+                                isMasked: true,
+                                compact: compact,
+                                animateCodeChange: animateCodeChange,
+                              ),
+                            )
+                          : _OtpCodeDisplay(
+                              accountId: account.id,
+                              displayedCode: displayedCode,
+                              liveOtp: otp,
+                              periodSeconds: account.period,
+                              syncedAtUnixS: syncedAtUnixS,
+                              isTotp: account.otpType == VaultOtpType.totp,
+                              isMasked: false,
+                              compact: compact,
+                              animateCodeChange: animateCodeChange,
+                            ),
                     ),
                     const SizedBox(width: AppSpacing.s8),
-                    Icon(
-                      isMasked
-                          ? Icons.visibility_outlined
-                          : Icons.content_copy_outlined,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
+                    Semantics(
+                      button: true,
+                      label: isMasked
+                          ? l10n.homeRevealCodeSemantic(
+                              account.issuer,
+                              account.accountName,
+                            )
+                          : l10n.homeCopyCodeSemantic(
+                              account.issuer,
+                              account.accountName,
+                            ),
+                      excludeSemantics: true,
+                      child: IconButton(
+                        key: Key('account_action_button_${account.id}'),
+                        tooltip: isMasked
+                            ? l10n.actionRevealCode
+                            : l10n.actionCopyCode,
+                        style: justCopied && !isMasked
+                            ? IconButton.styleFrom(
+                                backgroundColor: colorScheme.primaryContainer,
+                                foregroundColor: colorScheme.onPrimaryContainer,
+                              )
+                            : null,
+                        onPressed: onTap,
+                        icon: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          child: Icon(
+                            isMasked
+                                ? Icons.visibility_outlined
+                                : (justCopied
+                                      ? Icons.check_circle_outline
+                                      : Icons.content_copy_outlined),
+                            key: ValueKey<String>(
+                              isMasked
+                                  ? 'masked'
+                                  : (justCopied ? 'copied' : 'copy'),
+                            ),
+                            size: 20,
+                            color: justCopied && !isMasked
+                                ? colorScheme.onPrimaryContainer
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -228,6 +330,7 @@ class _OtpCodeDisplay extends ConsumerWidget {
     required this.isTotp,
     required this.isMasked,
     required this.compact,
+    required this.animateCodeChange,
   });
 
   final String accountId;
@@ -238,6 +341,7 @@ class _OtpCodeDisplay extends ConsumerWidget {
   final bool isTotp;
   final bool isMasked;
   final bool compact;
+  final bool animateCodeChange;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -254,18 +358,98 @@ class _OtpCodeDisplay extends ConsumerWidget {
           )
         : false;
 
+    final codeText = Text(
+      displayedCode,
+      key: Key('otp_code_$accountId'),
+      style: AppTheme.otpCodeStyle(
+        context,
+        expiringSoon: expiringSoon,
+        compact: compact,
+      ),
+    );
+
     return FittedBox(
       alignment: Alignment.centerLeft,
       fit: BoxFit.scaleDown,
-      child: Text(
-        displayedCode,
-        key: Key('otp_code_$accountId'),
-        style: AppTheme.otpCodeStyle(
-          context,
-          expiringSoon: expiringSoon,
-          compact: compact,
-        ),
+      child: _AnimatedOtpCodeText(
+        displayedCode: displayedCode,
+        animateCodeChange: animateCodeChange,
+        child: codeText,
       ),
+    );
+  }
+}
+
+/// Lightweight GPU-friendly fade + micro-slide transition triggered strictly
+/// when [displayedCode] changes and [animateCodeChange] is enabled.
+///
+/// Keeps strictly one [child] in the widget tree so digits never overlap and
+/// semantic/test keys remain unique during transitions.
+class _AnimatedOtpCodeText extends StatefulWidget {
+  const _AnimatedOtpCodeText({
+    required this.displayedCode,
+    required this.animateCodeChange,
+    required this.child,
+  });
+
+  final String displayedCode;
+  final bool animateCodeChange;
+  final Widget child;
+
+  @override
+  State<_AnimatedOtpCodeText> createState() => _AnimatedOtpCodeTextState();
+}
+
+class _AnimatedOtpCodeTextState extends State<_AnimatedOtpCodeText>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      value: 1,
+    );
+    _curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _opacity = Tween<double>(begin: 0.2, end: 1).animate(_curved);
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.12),
+      end: Offset.zero,
+    ).animate(_curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedOtpCodeText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.animateCodeChange) {
+      _controller.value = 1;
+      return;
+    }
+    if (oldWidget.displayedCode != widget.displayedCode) {
+      unawaited(_controller.forward(from: 0));
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.animateCodeChange) {
+      return widget.child;
+    }
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }

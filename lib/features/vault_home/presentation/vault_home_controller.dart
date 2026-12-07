@@ -37,19 +37,64 @@ final revealedAccountIdsProvider =
       RevealedAccountIdsNotifier.new,
     );
 
+/// Tracks temporarily revealed accounts when Hide Codes is enabled.
+///
+/// Every reveal starts a 5-second auto-rehide timer, and all timers are
+/// immediately cancelled on hide, vault lock, or provider disposal.
 final class RevealedAccountIdsNotifier extends Notifier<Set<String>> {
+  static const Duration autoHideDuration = Duration(seconds: 5);
+
+  final Map<String, Timer> _hideTimers = <String, Timer>{};
+
   @override
-  Set<String> build() => <String>{};
+  Set<String> build() {
+    ref.onDispose(_cancelAllTimers);
+    return <String>{};
+  }
+
+  void revealTemporarily(
+    String accountId, {
+    Duration duration = autoHideDuration,
+  }) {
+    _hideTimers.remove(accountId)?.cancel();
+    if (!state.contains(accountId)) {
+      state = <String>{...state, accountId};
+    }
+    _hideTimers[accountId] = Timer(duration, () {
+      _hideTimers.remove(accountId);
+      if (!ref.mounted) return;
+      hide(accountId);
+    });
+  }
 
   void toggle(String accountId) {
-    final next = Set<String>.of(state);
-    if (!next.add(accountId)) {
-      next.remove(accountId);
+    if (state.contains(accountId)) {
+      hide(accountId);
+    } else {
+      revealTemporarily(accountId);
     }
+  }
+
+  void hide(String accountId) {
+    _hideTimers.remove(accountId)?.cancel();
+    if (!state.contains(accountId)) return;
+    final next = Set<String>.of(state)..remove(accountId);
     state = next;
   }
 
-  void hideAll() => state = <String>{};
+  void hideAll() {
+    _cancelAllTimers();
+    if (state.isNotEmpty) {
+      state = <String>{};
+    }
+  }
+
+  void _cancelAllTimers() {
+    for (final timer in _hideTimers.values) {
+      timer.cancel();
+    }
+    _hideTimers.clear();
+  }
 }
 
 /// Pure-Dart 1-second wall-clock ticker active exclusively while the vault is

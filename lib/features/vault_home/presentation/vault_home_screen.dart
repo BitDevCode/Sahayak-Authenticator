@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,9 +16,10 @@ import 'package:sahayak/features/vault_home/presentation/vault_home_controller.d
 import 'package:sahayak/features/vault_home/presentation/widgets/account_otp_card.dart';
 import 'package:sahayak/l10n/generated/app_localizations.dart';
 
-/// Screen 3 — Unlocked Vault Home with search, tag chips, grouped monospace
-/// OTP cards, countdown rings, tap-to-copy, tap-to-reveal privacy mask, and
-/// long-press account actions.
+/// Screen 3 — Unlocked Vault Home with configurable top/bottom search, tag
+/// chips, deterministic sorting, grouped/continuous monospace OTP cards,
+/// isolated countdown rings, tap-to-copy visual feedback, tap-to-reveal privacy
+/// masking with 5s auto-rehide, and long-press account actions.
 class VaultHomeScreen extends ConsumerStatefulWidget {
   const VaultHomeScreen({super.key});
 
@@ -26,9 +29,12 @@ class VaultHomeScreen extends ConsumerStatefulWidget {
 
 class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
   final _searchController = TextEditingController();
+  String? _copiedAccountId;
+  Timer? _copiedResetTimer;
 
   @override
   void dispose() {
+    _copiedResetTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -44,6 +50,14 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
         .read(vaultHomeControllerProvider.notifier)
         .copyCode(rawCode: item.liveOtp.rawCode, label: item.account.issuer);
     if (!mounted) return;
+
+    _copiedResetTimer?.cancel();
+    setState(() => _copiedAccountId = item.account.id);
+    _copiedResetTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
+      setState(() => _copiedAccountId = null);
+    });
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.homeCodeCopiedSnackbar)));
@@ -169,17 +183,43 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
 
   Future<void> _lockVaultNow() => lockAndPurgeWithRef(ref);
 
+  Widget _buildSearchField(AppLocalizations l10n, String searchQuery) {
+    return TextField(
+      key: const Key('home_search_field'),
+      controller: _searchController,
+      onChanged: (value) =>
+          ref.read(searchQueryProvider.notifier).setQuery(value),
+      decoration: InputDecoration(
+        hintText: l10n.homeSearchHint,
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: searchQuery.isEmpty
+            ? null
+            : IconButton(
+                tooltip: l10n.homeClearSearchTooltip,
+                onPressed: () {
+                  _searchController.clear();
+                  ref.read(searchQueryProvider.notifier).clear();
+                },
+                icon: const Icon(Icons.close),
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final homeAsync = ref.watch(vaultHomeControllerProvider);
     final searchQuery = ref.watch(searchQueryProvider);
     final selectedTag = ref.watch(selectedTagProvider);
     final revealedIds = ref.watch(revealedAccountIdsProvider);
     final prefs = ref.watch(appPreferencesProvider);
-    final privacyMasked = prefs.privacyMaskByDefault;
+    final hideCodes = prefs.hideCodes;
     final compact = prefs.cardDensity == CardDensity.compact;
+    final isBottomSearch = prefs.searchBarPosition == SearchBarPosition.bottom;
+    final hasLoadedData = homeAsync.hasValue;
 
     return Scaffold(
       appBar: AppBar(
@@ -187,17 +227,17 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
         actions: [
           IconButton(
             key: const Key('home_privacy_toggle_button'),
-            tooltip: privacyMasked
+            tooltip: hideCodes
                 ? l10n.homePrivacyModeDisableTooltip
                 : l10n.homePrivacyModeEnableTooltip,
             onPressed: () async {
               ref.read(revealedAccountIdsProvider.notifier).hideAll();
               await ref
                   .read(appPreferencesProvider.notifier)
-                  .setPrivacyMaskByDefault(enabled: !privacyMasked);
+                  .setHideCodes(enabled: !hideCodes);
             },
             icon: Icon(
-              privacyMasked
+              hideCodes
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
             ),
@@ -216,6 +256,31 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
         icon: const Icon(Icons.add),
         label: Text(l10n.actionAddAccount),
       ),
+      bottomNavigationBar: isBottomSearch && hasLoadedData
+          ? Material(
+              key: const Key('home_bottom_search_dock'),
+              color: colorScheme.surfaceContainerLow,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: colorScheme.outlineVariant),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.s16,
+                      AppSpacing.s8,
+                      AppSpacing.s16,
+                      AppSpacing.s8,
+                    ),
+                    child: _buildSearchField(l10n, searchQuery),
+                  ),
+                ),
+              ),
+            )
+          : null,
       body: homeAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) {
@@ -231,7 +296,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                   Icon(
                     Icons.error_outline,
                     size: AppSpacing.s48,
-                    color: theme.colorScheme.error,
+                    color: colorScheme.error,
                   ),
                   const SizedBox(height: AppSpacing.s16),
                   Text(msg, textAlign: TextAlign.center),
@@ -252,38 +317,22 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
             items: homeState.items,
             query: searchQuery,
             selectedTag: selectedTag,
+            sortOrder: prefs.sortOrder,
           );
 
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s16,
-                  AppSpacing.s8,
-                  AppSpacing.s16,
-                  AppSpacing.s8,
-                ),
-                child: TextField(
-                  key: const Key('home_search_field'),
-                  controller: _searchController,
-                  onChanged: (value) =>
-                      ref.read(searchQueryProvider.notifier).setQuery(value),
-                  decoration: InputDecoration(
-                    hintText: l10n.homeSearchHint,
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: searchQuery.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: l10n.homeClearSearchTooltip,
-                            onPressed: () {
-                              _searchController.clear();
-                              ref.read(searchQueryProvider.notifier).clear();
-                            },
-                            icon: const Icon(Icons.close),
-                          ),
+              if (!isBottomSearch)
+                Padding(
+                  key: const Key('home_top_search_container'),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16,
+                    AppSpacing.s8,
+                    AppSpacing.s16,
+                    AppSpacing.s8,
                   ),
+                  child: _buildSearchField(l10n, searchQuery),
                 ),
-              ),
               if (homeState.availableTags.isNotEmpty)
                 SizedBox(
                   height: AppSpacing.s48,
@@ -347,13 +396,17 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                               itemBuilder: (context, index) {
                                 final item = visibleItems[index];
                                 final isMasked =
-                                    privacyMasked &&
+                                    hideCodes &&
                                     !revealedIds.contains(item.account.id);
                                 return AccountOtpCard(
                                   item: item,
                                   syncedAtUnixS: homeState.syncedAtUnixS,
                                   isMasked: isMasked,
                                   compact: compact,
+                                  digitStyle: prefs.digitStyle,
+                                  animateCodeChange: prefs.animateCodeChange,
+                                  justCopied:
+                                      _copiedAccountId == item.account.id,
                                   onTap: () => _onCardTap(item, isMasked),
                                   onLongPress: () => _openAccountActions(item),
                                   onIncrementHotp: () => ref
@@ -378,19 +431,22 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                                   crossAxisCount: columns,
                                   mainAxisSpacing: AppSpacing.s12,
                                   crossAxisSpacing: AppSpacing.s12,
-                                  mainAxisExtent: compact ? 156 : 184,
+                                  mainAxisExtent: compact ? 164 : 192,
                                 ),
                             itemCount: visibleItems.length,
                             itemBuilder: (context, index) {
                               final item = visibleItems[index];
                               final isMasked =
-                                  privacyMasked &&
+                                  hideCodes &&
                                   !revealedIds.contains(item.account.id);
                               return AccountOtpCard(
                                 item: item,
                                 syncedAtUnixS: homeState.syncedAtUnixS,
                                 isMasked: isMasked,
                                 compact: compact,
+                                digitStyle: prefs.digitStyle,
+                                animateCodeChange: prefs.animateCodeChange,
+                                justCopied: _copiedAccountId == item.account.id,
                                 onTap: () => _onCardTap(item, isMasked),
                                 onLongPress: () => _openAccountActions(item),
                                 onIncrementHotp: () => ref
