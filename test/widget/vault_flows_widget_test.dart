@@ -456,7 +456,8 @@ void main() {
           .data!;
       expect(rolledOverCode, isNot(initialCode));
 
-      // 6. Backgrounding via AppLifecycleState.paused triggers auto-lock back to LockScreen.
+      // 6. Backgrounding via hidden -> paused triggers auto-lock back to LockScreen.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
