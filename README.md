@@ -2,9 +2,9 @@
 
 Sahayak (`io.github.bitdevcode.sahayak`) is an offline Android TOTP/HOTP authenticator built with a Flutter Material 3 UI over a `#![forbid(unsafe_code)]` Rust cryptographic core. It targets Android 8.0+ (API 26+) and F-Droid reproducible builds with zero network permissions and zero proprietary SDKs.
 
-[![Rust CI](https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/rust-ci.yml?branch=main&label=Rust%20CI)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/rust-ci.yml)
-[![Flutter & Android Kotlin CI](https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/flutter-ci.yml?branch=main&label=Flutter%20%26%20Kotlin%20CI)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/flutter-ci.yml)
-[![Android Release APK & F-Droid Purity Audit](https://img.shields.io/github/actions/workflow/status/BitDevCode/Sahayak-Authenticator/android-fdroid-audit.yml?branch=main&label=Release%20APK%20%26%20F-Droid%20Audit)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/android-fdroid-audit.yml)
+[![Rust CI](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/rust-ci.yml/badge.svg)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/rust-ci.yml)
+[![Flutter & Android Kotlin CI](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/flutter-ci.yml/badge.svg)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/flutter-ci.yml)
+[![Android Release APK & F-Droid Purity Audit](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/android-fdroid-audit.yml/badge.svg)](https://github.com/BitDevCode/Sahayak-Authenticator/actions/workflows/android-fdroid-audit.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)
 
 ## Design Constraints & Non-Goals
