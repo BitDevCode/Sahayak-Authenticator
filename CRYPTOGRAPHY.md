@@ -1,4 +1,4 @@
-# Sahayak Cryptographic Specification (`CRYPTOGRAPHY.md`)
+# Sahayak Cryptographic Specification
 
 **Format Version:** `SHYK` v1 (`FORMAT_VERSION_V1 = 1`)  
 **Implementation Crate:** `sahayak-core` (`rust/core/`, `#![forbid(unsafe_code)]`) & `sahayak-bridge` (`rust/bridge/`)  
@@ -6,15 +6,13 @@
 
 This document specifies the exact cryptographic primitives, key hierarchy, binary framing, AAD bindings, hardware biometric wrapping, brute-force backoff authentication, and OTP algorithms implemented in Sahayak v1.0.
 
----
-
 ## 1. Audited Cryptographic Primitives
 
 Sahayak uses standard, audited RustCrypto primitives exclusively (never custom cryptography):
 
 | Purpose | Algorithm / Standard | Rust Crate | Parameters / Lengths |
 | --- | --- | --- | --- |
-| **AEAD Encryption** | `XChaCha20-Poly1305` (IETF) | `chacha20poly1305 ^0.10.1` | 256-bit key (`32 B`), 192-bit nonce (`24 B`), 128-bit tag (`16 B`) |
+| **AEAD Encryption** | `XChaCha20-Poly1305` (draft-irtf-cfrg-xchacha) | `chacha20poly1305 ^0.10.1` | 256-bit key (`32 B`), 192-bit nonce (`24 B`), 128-bit tag (`16 B`) |
 | **Password KDF** | `Argon2id` v0x13 (RFC 9106) | `argon2 ^0.5.3` | `m = 65536 KiB` (64 MiB), `t = 3`, `p = 1`, `16 B` salt, `32 B` output |
 | **Key Derivation** | `HKDF-SHA256` (RFC 5869) | `hkdf ^0.12.4`, `sha2 ^0.10.9` | Salt = `vault_id` (16 raw UUID bytes), 32-byte OKM |
 | **CSPRNG** | OS Entropy (`getrandom(2)`) | `getrandom ^0.2.15` | Used for DEK, salts, nonces, and `bio_slot_secret` |
@@ -23,8 +21,6 @@ Sahayak uses standard, audited RustCrypto primitives exclusively (never custom c
 | **OTP MACs** | `HMAC-SHA1`, `HMAC-SHA256`, `HMAC-SHA512` | `hmac ^0.12.1`, `sha1 ^0.10.6`, `sha2 ^0.10.9` | RFC 4226 (HOTP) & RFC 6238 (TOTP) |
 | **Android Biometric Wrap** | Android Keystore `AES/GCM/NoPadding` | Android Framework (`AndroidKeyStore`) | 256-bit hardware key, 96-bit (`12 B`) IV, 128-bit (`16 B`) tag |
 | **Android Backoff MAC** | Android Keystore `HmacSHA256` | Android Framework (`AndroidKeyStore`) | 256-bit non-exportable hardware key, `MessageDigest.isEqual` |
-
----
 
 ## 2. `.sahayak` Binary Envelope (`SHYK` v1)
 
@@ -55,10 +51,8 @@ AAD_payload = file_bytes[0 .. 10 + header_len]
 
 During decryption (`parse_envelope` + `open_envelope_with_dek`), the **exact raw bytes** from offset `0` through `10 + header_len` are passed verbatim as `AAD_payload`—never re-serialized JSON—preventing canonicalization or whitespace-mutation forgery.
 
-**Mandatory Full Payload Re-Seal Invariant (ADR-007):**
+**Mandatory Full Payload Re-Seal Invariant ([ADR-007](docs/memory.md#adr-007-mandatory-full-payload-re-sealing-on-header-mutations--exportrestore-guards)):**
 Any operation that mutates `VaultHeader` (`change_master_password`, `enroll_biometric_slot`, `disable_biometric_slot`, `export_encrypted_backup_bytes`) **must** generate a brand-new 24-byte CSPRNG `payload_nonce` and re-encrypt the full inner vault JSON under the new `AAD_payload`. Modifying a header without re-sealing would invalidate the Poly1305 tag; reusing a nonce under the same `payload_key` is structurally prevented because `seal_envelope` always draws fresh randomness from `getrandom`.
-
----
 
 ## 3. Key Hierarchy & Envelope Key Wrapping
 
@@ -131,8 +125,6 @@ When parsing an existing vault or imported backup, `Argon2Params::validate_and_d
 
 Allowlisted `cipher_id` is strictly `"xchacha20-poly1305"`. On password change (`change_master_password`), a fresh 16-byte salt and fresh 24-byte `wrap_nonce` are generated to re-wrap the existing `DEK`, followed by a full payload re-seal with a fresh 24-byte `payload_nonce`.
 
----
-
 ## 4. Android Keystore Biometric Wrapping & Direct JNI Handoff
 
 Biometric unlock is implemented across `KeystoreBiometricManager.kt`, `RustBioJni.kt`, and `rust/bridge/src/jni_bio_bridge.rs`.
@@ -151,8 +143,6 @@ Biometric unlock is implemented across `KeystoreBiometricManager.kt`, `RustBioJn
    - **Unlock:** Kotlin reads slot metadata (`key_alias`, `security_level`, `iv`, `wrapped_bio_secret`) directly from Rust via `RustBioJni.nativeReadBiometricSlotHeader`, unwraps `bio_slot_secret` using the `BiometricPrompt`-authorized decrypt `Cipher`, passes it directly to Rust via `RustBioJni.nativeUnlockWithBiometricSecret`, and wipes the Kotlin array in `finally`.
    - **Invalidation Recovery:** Enrolling or removing a device biometric causes `KeyPermanentlyInvalidatedException`; Kotlin deletes the invalidated alias and returns `key_invalidated`, prompting master password unlock.
    - **Portable Backup Stripping:** `VaultHeader::clone_for_portable_export` removes all `BiometricAndroidKeystore` slots before re-sealing exported `.sahayak` backups.
-
----
 
 ## 5. Persistent Brute-Force Backoff & Dual-Clock HMAC Integrity
 
@@ -179,11 +169,11 @@ Unified enforcement applies to `unlock_vault_with_password`, `unlock_vault_with_
 - **Anti-Deletion Sentinel:** Creating or restoring a vault registers a non-exportable Keystore sentinel key (`sahayak_vault_sentinel_<sha256(vault_id)>`). If `backoff_state.json` is deleted or fails MAC verification while the sentinel exists, `evaluate_backoff_state` escalates to `failed_attempts = 7` and a 15-minute lockout, re-sealing the state atomically (`write .tmp` -> `sync_all()` -> `rename()`).
 - **Hybrid Monotonic + Reboot Clock:** Within the same `boot_count`, remaining cooldown is computed strictly from `SystemClock.elapsedRealtime()` (immune to wall-clock rollback). Across a reboot (`boot_count` changed), remaining cooldown is `max(wall_remaining.min(tier_cooldown), tier_cooldown.saturating_sub(elapsed_since_boot_s))`, defeating clock-forward + reboot bypasses while surviving RTC resets.
 
----
-
 ## 6. OTP Engine & `otpauth://` Hardening
 
 - **HOTP (RFC 4226, `rust/core/src/otp/hotp.rs`):** Big-endian 64-bit counter `C`, `HMAC-{SHA1,SHA256,SHA512}(K, C)`, RFC 4226 Section 5.4 dynamic truncation (`offset = hash[len - 1] & 0x0f`, 31-bit big-endian integer masked with `0x7fff_ffff`), modulo `10^digits` (`digits in 6..=8`). Validated against all 10 official RFC 4226 Appendix D test vectors.
 - **TOTP (RFC 6238, `rust/core/src/otp/totp.rs`):** `T = floor(unix_timestamp_u64 / period_u64)` using unsigned 64-bit arithmetic (Year 2038+ and Year 2100+ safe). Validated against all official RFC 6238 Appendix B SHA-1, SHA-256, and SHA-512 test vectors up to timestamp `20000000000` (year 2603).
 - **Base32 (`rust/core/src/otp/base32.rs`):** Strict RFC 4648 alphabet (`A–Z`, `2–7`) after stripping whitespace/hyphens and uppercasing; rejects invalid characters, non-canonical trailing bits, and empty secrets; `Debug` implementation redacts the secret (`"[REDACTED]"`).
 - **`otpauth://` Parser (`rust/core/src/otpauth.rs`):** Rejects URIs `> 2048` bytes, rejects non-`otpauth` schemes, rejects duplicate query parameters, enforces `digits in 6..=8` and bounded `period` (`1..=86400`), strips ASCII/Unicode control characters from labels/issuers, and moves decoded secrets directly into `Zeroizing`.
+
+For the application threat model, honest FFI memory boundary, and offline release signing verification, see [SECURITY.md](SECURITY.md).

@@ -74,7 +74,9 @@ android {
 // to match the convention used in Web projects.
 secrets {
   propertiesFileName = ".env"
-  defaultPropertiesFileName = ".env.example"
+  if (rootProject.file(".env.example").isFile) {
+    defaultPropertiesFileName = ".env.example"
+  }
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
 }
 
