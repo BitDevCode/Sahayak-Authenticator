@@ -68,7 +68,9 @@ GitHub Actions (`.github/workflows/android-fdroid-audit.yml`) builds **unsigned*
 Before installing a signed release APK distributed outside F-Droid, verify its APK signature and certificate digest locally with Android Build Tools:
 
 ```bash
-apksigner verify --verbose --print-certs <apk>
+apksigner verify --verbose --print-certs sahayak-v1.0.0-arm64-v8a.apk
 ```
 
-- **Official Release Signing Certificate (SHA-256):** `TBD — to be published upon tagging v1.0.0`
+The same release certificate signs all three split ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`):
+
+- **Official Release Signing Certificate (SHA-256):** `ee5a95d5ac6d0e2500f7b38e5e728827751934650130681a6a897cbafc1f806d`
