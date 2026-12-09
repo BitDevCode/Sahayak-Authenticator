@@ -10,7 +10,7 @@ use subtle::ConstantTimeEq;
 use sahayak_core::VaultError;
 use sahayak_core::vault::backoff::{BackoffIntegrityProvider, ClockSnapshot};
 
-/// Deterministic in-memory `BackoffIntegrityProvider` for Slice 1 verification tests.
+/// Deterministic in-memory `BackoffIntegrityProvider` for core verification tests.
 pub struct MockBackoffIntegrityProvider {
     mac_key: [u8; 32],
     clock: Mutex<ClockSnapshot>,
@@ -71,6 +71,24 @@ impl MockBackoffIntegrityProvider {
         guard.boot_count = guard.boot_count.saturating_add(1);
         guard.elapsed_realtime_ms = post_boot_elapsed_ms;
         guard.wall_epoch_s = new_wall_epoch_s;
+        Ok(())
+    }
+
+    pub fn set_clock_snapshot(
+        &self,
+        boot_count: u64,
+        elapsed_realtime_ms: u64,
+        wall_epoch_s: i64,
+    ) -> Result<(), VaultError> {
+        let mut guard = self
+            .clock
+            .lock()
+            .map_err(|_| VaultError::BackoffIntegrityError {
+                message: "clock mutex poisoned".to_owned(),
+            })?;
+        guard.boot_count = boot_count;
+        guard.elapsed_realtime_ms = elapsed_realtime_ms;
+        guard.wall_epoch_s = wall_epoch_s;
         Ok(())
     }
 

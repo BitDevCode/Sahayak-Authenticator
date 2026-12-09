@@ -488,8 +488,8 @@ impl VaultService {
         now_unix_s: i64,
     ) -> Result<LiveOtp, VaultError> {
         let sess = self.session.as_mut().ok_or(VaultError::VaultLocked)?;
-        let account = sess
-            .inner
+        let mut next_inner = sess.inner.clone();
+        let account = next_inner
             .accounts
             .iter_mut()
             .find(|a| a.id == account_id && a.is_active())
@@ -513,11 +513,16 @@ impl VaultService {
 
         account.counter = next_counter;
         account.updated_at = now_unix_s;
-        sess.inner.revision = sess.inner.revision.saturating_add(1);
-        sess.header.updated_at = now_unix_s;
+        next_inner.revision = next_inner.revision.saturating_add(1);
 
-        let sealed = seal_inner_vault(&sess.header, &sess.dek, &sess.inner)?;
+        let mut next_header = sess.header.clone();
+        next_header.updated_at = now_unix_s;
+
+        let sealed = seal_inner_vault(&next_header, &sess.dek, &next_inner)?;
         atomic_write_file(vault_path, &sealed)?;
+
+        sess.inner = next_inner;
+        sess.header = next_header;
 
         Ok(LiveOtp {
             account_id,
@@ -610,12 +615,18 @@ impl VaultService {
         };
         let summary = account.to_summary();
 
-        sess.inner.accounts.push(account);
-        sess.inner.revision = sess.inner.revision.saturating_add(1);
-        sess.header.updated_at = now_unix_s;
+        let mut next_inner = sess.inner.clone();
+        next_inner.accounts.push(account);
+        next_inner.revision = next_inner.revision.saturating_add(1);
 
-        let sealed = seal_inner_vault(&sess.header, &sess.dek, &sess.inner)?;
+        let mut next_header = sess.header.clone();
+        next_header.updated_at = now_unix_s;
+
+        let sealed = seal_inner_vault(&next_header, &sess.dek, &next_inner)?;
         atomic_write_file(vault_path, &sealed)?;
+
+        sess.inner = next_inner;
+        sess.header = next_header;
         Ok(summary)
     }
 
@@ -636,8 +647,8 @@ impl VaultService {
             });
         }
 
-        let account = sess
-            .inner
+        let mut next_inner = sess.inner.clone();
+        let account = next_inner
             .accounts
             .iter_mut()
             .find(|a| a.id == input.id && a.is_active())
@@ -655,11 +666,16 @@ impl VaultService {
         account.updated_at = now_unix_s;
         let summary = account.to_summary();
 
-        sess.inner.revision = sess.inner.revision.saturating_add(1);
-        sess.header.updated_at = now_unix_s;
+        next_inner.revision = next_inner.revision.saturating_add(1);
 
-        let sealed = seal_inner_vault(&sess.header, &sess.dek, &sess.inner)?;
+        let mut next_header = sess.header.clone();
+        next_header.updated_at = now_unix_s;
+
+        let sealed = seal_inner_vault(&next_header, &sess.dek, &next_inner)?;
         atomic_write_file(vault_path, &sealed)?;
+
+        sess.inner = next_inner;
+        sess.header = next_header;
         Ok(summary)
     }
 
@@ -671,8 +687,8 @@ impl VaultService {
         now_unix_s: i64,
     ) -> Result<(), VaultError> {
         let sess = self.session.as_mut().ok_or(VaultError::VaultLocked)?;
-        let account = sess
-            .inner
+        let mut next_inner = sess.inner.clone();
+        let account = next_inner
             .accounts
             .iter_mut()
             .find(|a| a.id == account_id && a.is_active())
@@ -680,11 +696,16 @@ impl VaultService {
 
         account.deleted_at = Some(now_unix_s);
         account.updated_at = now_unix_s;
-        sess.inner.revision = sess.inner.revision.saturating_add(1);
-        sess.header.updated_at = now_unix_s;
+        next_inner.revision = next_inner.revision.saturating_add(1);
 
-        let sealed = seal_inner_vault(&sess.header, &sess.dek, &sess.inner)?;
+        let mut next_header = sess.header.clone();
+        next_header.updated_at = now_unix_s;
+
+        let sealed = seal_inner_vault(&next_header, &sess.dek, &next_inner)?;
         atomic_write_file(vault_path, &sealed)?;
+
+        sess.inner = next_inner;
+        sess.header = next_header;
         Ok(())
     }
 
@@ -764,15 +785,22 @@ impl VaultService {
         match mode {
             RestoreMode::Merge => {
                 let sess = self.session.as_mut().ok_or(VaultError::VaultLocked)?;
+                let mut next_inner = sess.inner.clone();
                 apply_merge(
-                    &mut sess.inner,
+                    &mut next_inner,
                     &incoming_inner,
                     conflict_resolutions,
                     now_unix_s,
                 );
-                sess.header.updated_at = now_unix_s;
-                let sealed = seal_inner_vault(&sess.header, &sess.dek, &sess.inner)?;
+
+                let mut next_header = sess.header.clone();
+                next_header.updated_at = now_unix_s;
+
+                let sealed = seal_inner_vault(&next_header, &sess.dek, &next_inner)?;
                 atomic_write_file(vault_path, &sealed)?;
+
+                sess.inner = next_inner;
+                sess.header = next_header;
 
                 let active = u32::try_from(sess.inner.active_account_count()).unwrap_or(u32::MAX);
                 Ok(VaultStatus {

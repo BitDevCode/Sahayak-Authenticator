@@ -141,8 +141,8 @@ fn backoff_escalation_clock_rollback_reboot_and_tamper_detection() -> TestResult
 }
 
 /// Verifies Merge restore conflict detection/resolution (`KeepLocal`, `UseIncoming`,
-/// `KeepBothAsNewCopy`) and Guardrail 3 Refinement B (sentinel registration + clean backoff init
-/// on first-launch and `Replace` restores).
+/// `KeepBothAsNewCopy`) as well as sentinel registration and clean backoff initialization on
+/// first-launch and `Replace` restores.
 #[test]
 fn backup_merge_conflict_resolution_and_replace_sentinel_initialization() -> TestResult {
     let dir = tempdir()?;
@@ -353,5 +353,81 @@ fn backup_merge_conflict_resolution_and_replace_sentinel_initialization() -> Tes
     assert!(!eval_c.was_tampered);
     assert_eq!(eval_c.failed_attempts, 0);
     assert_eq!(eval_c.lockout_remaining_seconds, 0);
+    Ok(())
+}
+
+/// Verifies that when `BOOT_COUNT` is unavailable (constant `0`) and monotonic uptime resets across
+/// a reboot (e.g., `50_000_000ms` -> `5_000ms`), remaining lockout is bounded to the active tier
+/// cooldown rather than overflowing into multi-hour lockouts.
+#[test]
+fn monotonic_reset_with_zero_boot_count_caps_lockout_to_tier_cooldown() -> TestResult {
+    let dir = tempdir()?;
+    let vault_path = dir.path().join("zero_boot_count.sahayak");
+    let backoff_path = dir.path().join("backoff_state.json");
+    let integrity = MockBackoffIntegrityProvider::new(1_765_000_000);
+    integrity.set_clock_snapshot(0, 50_000_000, 1_765_000_000)?;
+
+    let mut svc = VaultService::new();
+    svc.create_vault(
+        &vault_path,
+        &backoff_path,
+        "valid-vault-password",
+        1_765_000_000,
+        &integrity,
+    )?;
+    svc.lock_vault();
+
+    for _ in 1..=4 {
+        assert!(matches!(
+            svc.unlock_vault_with_password(&vault_path, &backoff_path, "wrong-pw", &integrity),
+            Err(VaultError::AuthenticationFailed {
+                lockout_remaining_seconds: 0,
+                ..
+            })
+        ));
+    }
+
+    // 5th failed attempt triggers Tier 1 (30s) lockout at elapsed_realtime_ms = 50_000_000.
+    assert!(matches!(
+        svc.unlock_vault_with_password(&vault_path, &backoff_path, "wrong-pw", &integrity),
+        Err(VaultError::AuthenticationFailed {
+            failed_attempts: 5,
+            lockout_remaining_seconds: LOCKOUT_TIER_1_SECONDS
+        })
+    ));
+
+    // Reboot with BOOT_COUNT unavailable (still 0): elapsed_realtime_ms drops to 5_000ms.
+    integrity.set_clock_snapshot(0, 5_000, 1_765_000_005)?;
+    let vault_id = parse_envelope(&fs::read(&vault_path)?)?
+        .header
+        .vault_id
+        .to_string();
+    let eval = evaluate_backoff_state(&backoff_path, &vault_id, &integrity)?;
+    assert!(!eval.was_tampered);
+    assert!(eval.lockout_remaining_seconds > 0);
+    assert!(eval.lockout_remaining_seconds <= LOCKOUT_TIER_1_SECONDS);
+    assert_eq!(eval.lockout_remaining_seconds, LOCKOUT_TIER_1_SECONDS - 5);
+
+    assert!(matches!(
+        svc.unlock_vault_with_password(
+            &vault_path,
+            &backoff_path,
+            "valid-vault-password",
+            &integrity
+        ),
+        Err(VaultError::LockedOut { remaining_seconds })
+            if remaining_seconds > 0 && remaining_seconds <= LOCKOUT_TIER_1_SECONDS
+    ));
+
+    // Once Tier 1 cooldown elapses post-reboot, unlocking succeeds cleanly.
+    integrity.advance_time_seconds(LOCKOUT_TIER_1_SECONDS)?;
+    let status = svc.unlock_vault_with_password(
+        &vault_path,
+        &backoff_path,
+        "valid-vault-password",
+        &integrity,
+    )?;
+    assert!(status.is_unlocked);
+    assert_eq!(status.lockout_remaining_seconds, 0);
     Ok(())
 }

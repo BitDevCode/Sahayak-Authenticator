@@ -5,13 +5,16 @@ use std::fs;
 use common::MockBackoffIntegrityProvider;
 use sahayak_core::VaultError;
 use sahayak_core::crypto::envelope::parse_envelope;
+use sahayak_core::otp::{HashAlgorithm, OtpType};
 use sahayak_core::vault::VaultService;
 use sahayak_core::vault::merge::RestoreMode;
+use sahayak_core::vault::model::{ManualAccountInput, UpdateAccountMetadataInput};
 use tempfile::tempdir;
+use zeroize::Zeroizing;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// Verifies ADR-007: every header mutation (`change_master_password`, `enroll_biometric_slot`,
+/// Verifies that every header mutation (`change_master_password`, `enroll_biometric_slot`,
 /// `disable_biometric_slot`, `export_encrypted_backup_bytes`) produces a fresh 24-byte
 /// `payload_nonce` and re-seals the payload under the updated `AAD_payload`.
 #[test]
@@ -168,9 +171,9 @@ fn header_mutations_force_fresh_payload_nonce_and_valid_aad_reseal() -> TestResu
     Ok(())
 }
 
-/// Verifies Guardrail 3 Refinement A: hitting the 5-attempt lockout threshold during
-/// `change_master_password` or `export_encrypted_backup_bytes` while unlocked immediately
-/// locks and zeroizes the active `UnlockedVault` session.
+/// Verifies that hitting the 5-attempt lockout threshold during `change_master_password` or
+/// `export_encrypted_backup_bytes` while unlocked immediately locks and zeroizes the active
+/// `UnlockedVault` session.
 #[test]
 fn password_confirm_lockout_while_unlocked_immediately_locks_and_zeroizes() -> TestResult {
     let dir = tempdir()?;
@@ -296,5 +299,139 @@ fn restore_guards_block_locked_vault_replace_and_unconfirmed_replace() -> TestRe
         ),
         Err(VaultError::VaultLocked)
     );
+    Ok(())
+}
+
+/// Verifies that all account-mutating operations stage changes before `atomic_write_file` and
+/// leave in-memory `list_accounts()` and HOTP counters untouched when persistence fails.
+#[test]
+fn failed_atomic_write_leaves_in_memory_account_state_unchanged() -> TestResult {
+    let dir = tempdir()?;
+    let vault_path = dir.path().join("staged.sahayak");
+    let backoff_path = dir.path().join("backoff_state.json");
+    let integrity = MockBackoffIntegrityProvider::new(1_765_000_000);
+
+    let mut svc = VaultService::new();
+    svc.create_vault(
+        &vault_path,
+        &backoff_path,
+        "staged-master-password",
+        1_765_000_000,
+        &integrity,
+    )?;
+
+    let totp_acc = svc.add_account_from_uri(
+        &vault_path,
+        "otpauth://totp/GitLab:dev@example.org?secret=JBSWY3DPEHPK3PXP",
+        1_765_000_010,
+    )?;
+    let hotp_acc = svc.add_account_from_uri(
+        &vault_path,
+        "otpauth://hotp/HardwareKey:admin?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&counter=5",
+        1_765_000_011,
+    )?;
+
+    // Build a valid incoming backup for Merge restore testing.
+    let incoming_vault_path = dir.path().join("incoming.sahayak");
+    let incoming_backoff_path = dir.path().join("incoming_backoff.json");
+    let incoming_integrity = MockBackoffIntegrityProvider::new(1_765_000_020);
+    let mut incoming_svc = VaultService::new();
+    incoming_svc.create_vault(
+        &incoming_vault_path,
+        &incoming_backoff_path,
+        "incoming-backup-pw",
+        1_765_000_020,
+        &incoming_integrity,
+    )?;
+    incoming_svc.add_account_from_uri(
+        &incoming_vault_path,
+        "otpauth://totp/MergedApp:alice@example.org?secret=MFRGGZDFMZTWQ2LKNNWG23Q",
+        1_765_000_021,
+    )?;
+    let incoming_backup = incoming_svc.export_encrypted_backup_bytes(
+        &incoming_backoff_path,
+        "incoming-backup-pw",
+        1_765_000_022,
+        &incoming_integrity,
+    )?;
+
+    let accounts_before = svc.list_accounts()?;
+    let otps_before = svc.compute_live_otps(1_765_000_050)?;
+
+    // Existing directory as target path causes `fs::rename(tmp_file, dir)` to fail reliably
+    // with `IoError` even under elevated privileges, while `exists() == true` ensures Merge mode.
+    let unwritable_target = dir.path().join("blocked_target_dir");
+    fs::create_dir_all(&unwritable_target)?;
+
+    // 1. increment_hotp_counter
+    assert!(matches!(
+        svc.increment_hotp_counter(&unwritable_target, hotp_acc.id, 1_765_000_100),
+        Err(VaultError::IoError { .. })
+    ));
+    assert_eq!(svc.list_accounts()?, accounts_before);
+    assert_eq!(svc.compute_live_otps(1_765_000_050)?, otps_before);
+
+    // 2. add_account_manual
+    let manual_input = ManualAccountInput {
+        issuer: "UnwrittenService".to_owned(),
+        account_name: "user@example.org".to_owned(),
+        secret_base32: Zeroizing::new("JBSWY3DPEHPK3PXP".to_owned()),
+        otp_type: OtpType::Totp,
+        algorithm: HashAlgorithm::Sha1,
+        digits: 6,
+        period: 30,
+        counter: 0,
+        tags: vec!["Work".to_owned()],
+    };
+    assert!(matches!(
+        svc.add_account_manual(&unwritable_target, &manual_input, 1_765_000_101),
+        Err(VaultError::IoError { .. })
+    ));
+    assert_eq!(svc.list_accounts()?, accounts_before);
+
+    // 3. update_account_metadata
+    let update_input = UpdateAccountMetadataInput {
+        id: totp_acc.id,
+        issuer: "MutatedIssuer".to_owned(),
+        account_name: "mutated@example.org".to_owned(),
+        tags: vec!["Changed".to_owned()],
+        pinned: true,
+    };
+    assert!(matches!(
+        svc.update_account_metadata(&unwritable_target, &update_input, 1_765_000_102),
+        Err(VaultError::IoError { .. })
+    ));
+    assert_eq!(svc.list_accounts()?, accounts_before);
+
+    // 4. soft_delete_account
+    assert!(matches!(
+        svc.soft_delete_account(&unwritable_target, totp_acc.id, 1_765_000_103),
+        Err(VaultError::IoError { .. })
+    ));
+    assert_eq!(svc.list_accounts()?, accounts_before);
+
+    // 5. execute_backup_restore (Merge)
+    assert!(matches!(
+        svc.execute_backup_restore(
+            &unwritable_target,
+            &backoff_path,
+            &incoming_backup,
+            "incoming-backup-pw",
+            RestoreMode::Merge,
+            false,
+            &[],
+            1_765_000_104,
+            &integrity,
+        ),
+        Err(VaultError::IoError { .. })
+    ));
+    assert_eq!(svc.list_accounts()?, accounts_before);
+    let hotp_after = svc
+        .list_accounts()?
+        .into_iter()
+        .find(|a| a.id == hotp_acc.id)
+        .ok_or("HOTP account missing after failed writes")?;
+    assert_eq!(hotp_after.counter, 5);
+    assert_eq!(svc.compute_live_otps(1_765_000_050)?, otps_before);
     Ok(())
 }

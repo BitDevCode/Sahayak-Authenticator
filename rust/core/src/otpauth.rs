@@ -105,7 +105,17 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
         });
     }
 
-    let parsed = Url::parse(trimmed).map_err(|_| VaultError::InvalidOtpUri {
+    if trimmed.contains('#') {
+        return Err(VaultError::InvalidOtpUri {
+            reason: "URI must not contain a fragment".to_owned(),
+        });
+    }
+
+    // Split before `Url::parse` so `?secret=...` is never copied into `url::Url`'s
+    // unzeroized internal `String`.
+    let (uri_prefix, raw_query) = trimmed.split_once('?').unwrap_or((trimmed, ""));
+
+    let parsed = Url::parse(uri_prefix).map_err(|_| VaultError::InvalidOtpUri {
         reason: "malformed URI syntax".to_owned(),
     })?;
 
@@ -160,8 +170,13 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
     let mut period = DEFAULT_TOTP_PERIOD_SECONDS;
     let mut counter: Option<u64> = None;
 
-    for (key, value) in parsed.query_pairs() {
-        let lower_key = key.to_ascii_lowercase();
+    for pair in raw_query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (raw_key, raw_val) = pair.split_once('=').unwrap_or((pair, ""));
+        let decoded_key = decode_query_component(raw_key)?;
+        let lower_key = decoded_key.to_ascii_lowercase();
         if matches!(
             lower_key.as_str(),
             "secret" | "issuer" | "algorithm" | "digits" | "period" | "counter"
@@ -174,15 +189,17 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
 
         match lower_key.as_str() {
             "secret" => {
-                secret_raw = Some(Zeroizing::new(value.into_owned()));
+                secret_raw = Some(decode_query_component(raw_val)?);
             }
             "issuer" => {
+                let value = decode_query_component(raw_val)?;
                 let sanitized = sanitize_label(&value);
                 if !sanitized.is_empty() {
                     query_issuer = Some(sanitized);
                 }
             }
             "algorithm" => {
+                let value = decode_query_component(raw_val)?;
                 algorithm = HashAlgorithm::parse_otpauth(&value).ok_or_else(|| {
                     VaultError::InvalidOtpUri {
                         reason: format!("unsupported algorithm '{}'", sanitize_label(&value)),
@@ -190,6 +207,7 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
                 })?;
             }
             "digits" => {
+                let value = decode_query_component(raw_val)?;
                 let parsed_digits =
                     value
                         .trim()
@@ -207,6 +225,7 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
                 digits = parsed_digits;
             }
             "period" => {
+                let value = decode_query_component(raw_val)?;
                 let parsed_period =
                     value
                         .trim()
@@ -224,6 +243,7 @@ pub fn parse_otpauth_uri(raw_uri: &str) -> Result<ParsedOtpAuthUri, VaultError> 
                 period = parsed_period;
             }
             "counter" => {
+                let value = decode_query_component(raw_val)?;
                 let parsed_counter =
                     value
                         .trim()
@@ -283,6 +303,53 @@ pub fn sanitize_label(input: &str) -> String {
         .chars()
         .take(MAX_LABEL_CHARS)
         .collect()
+}
+
+fn decode_query_component(input: &str) -> Result<Zeroizing<String>, VaultError> {
+    let bytes = input.as_bytes();
+    let mut out = Zeroizing::new(Vec::with_capacity(bytes.len()));
+    let mut i = 0;
+
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' => {
+                let hi = bytes
+                    .get(i + 1)
+                    .copied()
+                    .and_then(hex_nibble)
+                    .ok_or_else(|| VaultError::InvalidOtpUri {
+                        reason: "invalid percent-encoding in URI query parameter".to_owned(),
+                    })?;
+                let lo = bytes
+                    .get(i + 2)
+                    .copied()
+                    .and_then(hex_nibble)
+                    .ok_or_else(|| VaultError::InvalidOtpUri {
+                        reason: "invalid percent-encoding in URI query parameter".to_owned(),
+                    })?;
+                out.push((hi << 4) | lo);
+                i += 3;
+            }
+            byte => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+
+    match String::from_utf8(core::mem::take(&mut *out)) {
+        Ok(decoded) => Ok(Zeroizing::new(decoded)),
+        Err(err) => {
+            let _scrubbed = Zeroizing::new(err.into_bytes());
+            Err(VaultError::InvalidOtpUri {
+                reason: "URI query parameter is not valid UTF-8".to_owned(),
+            })
+        }
+    }
 }
 
 fn percent_decode_utf8(input: &str) -> Result<String, VaultError> {

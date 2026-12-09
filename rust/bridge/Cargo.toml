@@ -19,7 +19,7 @@ frb-generated = []
 sahayak-core = { path = "../core" }
 flutter_rust_bridge = "^2.13.0"
 uuid = { version = "^1.16.0", features = ["v4"] }
-zeroize = { version = "^1.8.1", features = ["alloc"] }
+zeroize = { version = "^1.8.1", features = ["derive", "alloc"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "^0.21.1"

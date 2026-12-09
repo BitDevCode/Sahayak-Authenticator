@@ -256,11 +256,12 @@ pub fn unwrap_dek_with_password(
         })?;
     let slot_aad = build_password_slot_aad(vault_id, &slot.slot_id, &slot.kdf);
     let dek_vec = decrypt_xchacha20_poly1305(&wrap_key, &wrap_nonce, &slot_aad, &wrapped_dek)?;
-    let dek_arr: [u8; KEY_LEN] = dek_vec
-        .as_slice()
-        .try_into()
-        .map_err(|_| VaultError::IntegrityCheckFailed)?;
-    Ok(Zeroizing::new(dek_arr))
+    if dek_vec.len() != KEY_LEN {
+        return Err(VaultError::IntegrityCheckFailed);
+    }
+    let mut dek = Zeroizing::new([0_u8; KEY_LEN]);
+    dek.copy_from_slice(dek_vec.as_slice());
+    Ok(dek)
 }
 
 /// Wraps `dek` into a `BiometricKeySlot` using an Android Keystore-protected 32-byte `bio_slot_secret`.
@@ -338,16 +339,17 @@ pub fn unwrap_dek_with_biometric_secret(
         })?;
     let slot_aad = build_biometric_slot_aad(vault_id, &slot.slot_id, &slot.keystore);
     let dek_vec = decrypt_xchacha20_poly1305(&wrap_key, &wrap_nonce, &slot_aad, &wrapped_dek)?;
-    let dek_arr: [u8; KEY_LEN] = dek_vec
-        .as_slice()
-        .try_into()
-        .map_err(|_| VaultError::IntegrityCheckFailed)?;
-    Ok(Zeroizing::new(dek_arr))
+    if dek_vec.len() != KEY_LEN {
+        return Err(VaultError::IntegrityCheckFailed);
+    }
+    let mut dek = Zeroizing::new([0_u8; KEY_LEN]);
+    dek.copy_from_slice(dek_vec.as_slice());
+    Ok(dek)
 }
 
 /// Seals `header` and `plaintext_inner_json` into a `.sahayak` SHYK v1 binary envelope.
 ///
-/// **Invariant (ADR-007)**: Always generates a fresh 24-byte CSPRNG `payload_nonce` and binds
+/// **Invariant**: Always generates a fresh 24-byte CSPRNG `payload_nonce` and binds
 /// `magic || format_version || header_len || raw_header_bytes` as `AAD_payload`.
 pub fn seal_envelope(
     header: &VaultHeader,

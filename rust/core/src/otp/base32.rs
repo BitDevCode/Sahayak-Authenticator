@@ -117,13 +117,12 @@ pub fn decode_base32_secret(input: &str) -> Result<NormalizedBase32Secret, Vault
         });
     }
 
-    let decoded =
-        BASE32_NOPAD
-            .decode(unpadded.as_bytes())
-            .map_err(|_| VaultError::InvalidBase32Secret {
-                reason: "invalid RFC 4648 Base32 encoding or non-canonical trailing bits"
-                    .to_owned(),
-            })?;
+    let mut decoded = BASE32_NOPAD
+        .decode(unpadded.as_bytes())
+        .map(Zeroizing::new)
+        .map_err(|_| VaultError::InvalidBase32Secret {
+            reason: "invalid RFC 4648 Base32 encoding or non-canonical trailing bits".to_owned(),
+        })?;
 
     if decoded.len() < MIN_SECRET_BYTES {
         return Err(VaultError::InvalidBase32Secret {
@@ -139,7 +138,7 @@ pub fn decode_base32_secret(input: &str) -> Result<NormalizedBase32Secret, Vault
 
     Ok(NormalizedBase32Secret {
         canonical_base32: unpadded.to_owned(),
-        raw_bytes: decoded,
+        raw_bytes: core::mem::take(&mut *decoded),
     })
 }
 

@@ -10,7 +10,7 @@ const BACKOFF_STATE_VERSION_V1: u16 = 1;
 const LOCKOUT_THRESHOLD_ATTEMPTS: u32 = 5;
 const TAMPER_FAILED_ATTEMPTS: u32 = 7;
 
-/// Lockout duration tiers in seconds (ADR-006):
+/// Lockout duration tiers in seconds:
 /// - Attempts 1..=4: 0s
 /// - Attempt 5: 30s
 /// - Attempt 6: 2m (120s)
@@ -39,8 +39,8 @@ pub struct ClockSnapshot {
 
 /// Platform-agnostic integrity & monotonic clock provider for persistent unlock backoff.
 ///
-/// - Android (Slice 2): Android Keystore `HmacSHA256` + `SystemClock.elapsedRealtime()` + `BOOT_COUNT`.
-/// - Windows/Linux (v1.5/v2.0): OS keychain/TPM HMAC + monotonic uptime.
+/// - Android: Android Keystore `HmacSHA256` + `SystemClock.elapsedRealtime()` + `BOOT_COUNT`.
+/// - Windows/Linux: OS keychain/TPM HMAC + monotonic uptime.
 /// - Tests: Deterministic in-memory mock implementation.
 pub trait BackoffIntegrityProvider: Send + Sync {
     fn clock_snapshot(&self) -> Result<ClockSnapshot, VaultError>;
@@ -231,34 +231,38 @@ fn compute_remaining_lockout_seconds(state: &PersistedBackoffState, clock: Clock
         return 0;
     }
 
+    let tier_cooldown = cooldown_seconds_for_attempts(state.failed_attempts);
+
     if clock.boot_count == state.boot_count {
-        if clock.elapsed_realtime_ms < state.locked_until_elapsed_ms {
-            let diff_ms = state
-                .locked_until_elapsed_ms
-                .saturating_sub(clock.elapsed_realtime_ms);
-            diff_ms.div_ceil(1000)
-        } else {
-            0
+        if clock.elapsed_realtime_ms >= state.locked_until_elapsed_ms {
+            return 0;
         }
-    } else {
-        // Device rebooted: enforce both wall-clock remaining (bounded to the tier cooldown to
-        // survive RTC resets) and post-boot monotonic uptime so advancing the clock + rebooting
-        // cannot bypass an active lockout.
-        let tier_cooldown = cooldown_seconds_for_attempts(state.failed_attempts);
-        let wall_remaining = if state.locked_until_wall_epoch_s > clock.wall_epoch_s {
-            let diff = state
-                .locked_until_wall_epoch_s
-                .saturating_sub(clock.wall_epoch_s);
-            u64::try_from(diff)
-                .unwrap_or(tier_cooldown)
-                .min(tier_cooldown)
-        } else {
-            0
-        };
-        let elapsed_since_boot_s = clock.elapsed_realtime_ms / 1000;
-        let boot_remaining = tier_cooldown.saturating_sub(elapsed_since_boot_s);
-        wall_remaining.max(boot_remaining)
+        let diff_ms = state
+            .locked_until_elapsed_ms
+            .saturating_sub(clock.elapsed_realtime_ms);
+        if diff_ms <= tier_cooldown.saturating_mul(1000) {
+            return diff_ms.div_ceil(1000);
+        }
+        // Monotonic uptime reset while boot_count stayed unchanged (e.g., BOOT_COUNT unavailable
+        // and fixed at 0 across reboot). Fall through to the reboot branch to bound lockout.
     }
+
+    // Device rebooted or monotonic uptime reset: enforce both wall-clock remaining (bounded to
+    // the tier cooldown to survive RTC resets) and post-boot monotonic uptime so advancing the
+    // clock + rebooting cannot bypass an active lockout.
+    let wall_remaining = if state.locked_until_wall_epoch_s > clock.wall_epoch_s {
+        let diff = state
+            .locked_until_wall_epoch_s
+            .saturating_sub(clock.wall_epoch_s);
+        u64::try_from(diff)
+            .unwrap_or(tier_cooldown)
+            .min(tier_cooldown)
+    } else {
+        0
+    };
+    let elapsed_since_boot_s = clock.elapsed_realtime_ms / 1000;
+    let boot_remaining = tier_cooldown.saturating_sub(elapsed_since_boot_s);
+    wall_remaining.max(boot_remaining)
 }
 
 fn persist_signed_state(

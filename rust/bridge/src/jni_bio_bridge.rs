@@ -52,21 +52,48 @@ impl BackoffIntegrityProvider for AndroidBackoffIntegrityProvider {
             .attach_current_thread()
             .map_err(|err| jni_backoff_err("attach_current_thread", &err))?;
 
-        let raw = env
-            .call_method(
-                self.backoff_manager.as_obj(),
-                "getClockSnapshot",
-                "()[J",
-                &[],
-            )
-            .map_err(|err| jni_backoff_err("getClockSnapshot", &err))?
-            .l()
-            .map_err(|err| jni_backoff_err("getClockSnapshot.l", &err))?;
+        let call_res = env.call_method(
+            self.backoff_manager.as_obj(),
+            "getClockSnapshot",
+            "()[J",
+            &[],
+        );
+        let value = match call_res {
+            Ok(val) => val,
+            Err(err) => return Err(jni_err(&mut env, "getClockSnapshot", &err)),
+        };
+        let raw = match value.l() {
+            Ok(obj) => obj,
+            Err(err) => return Err(jni_err(&mut env, "getClockSnapshot.l", &err)),
+        };
+
+        if raw.is_null() {
+            clear_pending_jni_exception(&mut env);
+            return Err(VaultError::BackoffIntegrityError {
+                message: "Android getClockSnapshot returned null array".to_owned(),
+            });
+        }
 
         let long_arr = JLongArray::from(raw);
+        let len_res = env.get_array_length(&long_arr);
+        let arr_len = match len_res {
+            Ok(len) => len,
+            Err(err) => return Err(jni_err(&mut env, "get_array_length", &err)),
+        };
+        if arr_len != 3 {
+            clear_pending_jni_exception(&mut env);
+            return Err(VaultError::BackoffIntegrityError {
+                message: format!(
+                    "Android getClockSnapshot returned unexpected array length: {arr_len}"
+                ),
+            });
+        }
+
         let mut buf = [0_i64; 3];
-        env.get_long_array_region(&long_arr, 0, &mut buf)
-            .map_err(|err| jni_backoff_err("get_long_array_region", &err))?;
+        let region_res = env.get_long_array_region(&long_arr, 0, &mut buf);
+        if let Err(err) = region_res {
+            return Err(jni_err(&mut env, "get_long_array_region", &err));
+        }
 
         let boot_count = u64::try_from(buf[0]).map_err(|_| VaultError::BackoffIntegrityError {
             message: "Android boot_count returned negative value".to_owned(),
@@ -90,25 +117,54 @@ impl BackoffIntegrityProvider for AndroidBackoffIntegrityProvider {
             .attach_current_thread()
             .map_err(|err| jni_backoff_err("attach_current_thread", &err))?;
 
-        let j_payload = env
-            .byte_array_from_slice(payload)
-            .map_err(|err| jni_backoff_err("byte_array_from_slice", &err))?;
+        let payload_res = env.byte_array_from_slice(payload);
+        let j_payload = match payload_res {
+            Ok(arr) => arr,
+            Err(err) => return Err(jni_err(&mut env, "byte_array_from_slice", &err)),
+        };
 
-        let raw = env
-            .call_method(
-                self.backoff_manager.as_obj(),
-                "computeMac",
-                "([B)[B",
-                &[JValue::Object(&j_payload)],
-            )
-            .map_err(|err| jni_backoff_err("computeMac", &err))?
-            .l()
-            .map_err(|err| jni_backoff_err("computeMac.l", &err))?;
+        let call_res = env.call_method(
+            self.backoff_manager.as_obj(),
+            "computeMac",
+            "([B)[B",
+            &[JValue::Object(&j_payload)],
+        );
+        let value = match call_res {
+            Ok(val) => val,
+            Err(err) => return Err(jni_err(&mut env, "computeMac", &err)),
+        };
+        let raw = match value.l() {
+            Ok(obj) => obj,
+            Err(err) => return Err(jni_err(&mut env, "computeMac.l", &err)),
+        };
+
+        if raw.is_null() {
+            clear_pending_jni_exception(&mut env);
+            return Err(VaultError::BackoffIntegrityError {
+                message: "Android computeMac returned null byte array".to_owned(),
+            });
+        }
 
         let j_mac = JByteArray::from(raw);
-        let mac_vec = env
-            .convert_byte_array(&j_mac)
-            .map_err(|err| jni_backoff_err("convert_byte_array", &err))?;
+        let len_res = env.get_array_length(&j_mac);
+        let mac_len = match len_res {
+            Ok(len) => len,
+            Err(err) => return Err(jni_err(&mut env, "get_array_length(mac)", &err)),
+        };
+        if mac_len != 32 {
+            clear_pending_jni_exception(&mut env);
+            return Err(VaultError::BackoffIntegrityError {
+                message: format!(
+                    "Android Keystore HmacSHA256 returned unexpected MAC length: {mac_len}"
+                ),
+            });
+        }
+
+        let mac_res = env.convert_byte_array(&j_mac);
+        let mac_vec = match mac_res {
+            Ok(bytes) => bytes,
+            Err(err) => return Err(jni_err(&mut env, "convert_byte_array", &err)),
+        };
 
         mac_vec
             .try_into()
@@ -123,22 +179,31 @@ impl BackoffIntegrityProvider for AndroidBackoffIntegrityProvider {
             .attach_current_thread()
             .map_err(|err| jni_backoff_err("attach_current_thread", &err))?;
 
-        let j_payload = env
-            .byte_array_from_slice(payload)
-            .map_err(|err| jni_backoff_err("byte_array_from_slice(payload)", &err))?;
-        let j_expected = env
-            .byte_array_from_slice(expected_mac)
-            .map_err(|err| jni_backoff_err("byte_array_from_slice(mac)", &err))?;
+        let payload_res = env.byte_array_from_slice(payload);
+        let j_payload = match payload_res {
+            Ok(arr) => arr,
+            Err(err) => return Err(jni_err(&mut env, "byte_array_from_slice(payload)", &err)),
+        };
+        let expected_res = env.byte_array_from_slice(expected_mac);
+        let j_expected = match expected_res {
+            Ok(arr) => arr,
+            Err(err) => return Err(jni_err(&mut env, "byte_array_from_slice(mac)", &err)),
+        };
 
-        env.call_method(
+        let call_res = env.call_method(
             self.backoff_manager.as_obj(),
             "verifyMac",
             "([B[B)Z",
             &[JValue::Object(&j_payload), JValue::Object(&j_expected)],
-        )
-        .map_err(|err| jni_backoff_err("verifyMac", &err))?
-        .z()
-        .map_err(|err| jni_backoff_err("verifyMac.z", &err))
+        );
+        let value = match call_res {
+            Ok(val) => val,
+            Err(err) => return Err(jni_err(&mut env, "verifyMac", &err)),
+        };
+        match value.z() {
+            Ok(valid) => Ok(valid),
+            Err(err) => Err(jni_err(&mut env, "verifyMac.z", &err)),
+        }
     }
 
     fn has_vault_sentinel(&self, vault_id: &str) -> Result<bool, VaultError> {
@@ -147,19 +212,26 @@ impl BackoffIntegrityProvider for AndroidBackoffIntegrityProvider {
             .attach_current_thread()
             .map_err(|err| jni_backoff_err("attach_current_thread", &err))?;
 
-        let j_vault_id = env
-            .new_string(vault_id)
-            .map_err(|err| jni_backoff_err("new_string", &err))?;
+        let str_res = env.new_string(vault_id);
+        let j_vault_id = match str_res {
+            Ok(s) => s,
+            Err(err) => return Err(jni_err(&mut env, "new_string", &err)),
+        };
 
-        env.call_method(
+        let call_res = env.call_method(
             self.backoff_manager.as_obj(),
             "hasVaultSentinel",
             "(Ljava/lang/String;)Z",
             &[JValue::Object(&j_vault_id)],
-        )
-        .map_err(|err| jni_backoff_err("hasVaultSentinel", &err))?
-        .z()
-        .map_err(|err| jni_backoff_err("hasVaultSentinel.z", &err))
+        );
+        let value = match call_res {
+            Ok(val) => val,
+            Err(err) => return Err(jni_err(&mut env, "hasVaultSentinel", &err)),
+        };
+        match value.z() {
+            Ok(present) => Ok(present),
+            Err(err) => Err(jni_err(&mut env, "hasVaultSentinel.z", &err)),
+        }
     }
 
     fn register_vault_sentinel(&self, vault_id: &str) -> Result<(), VaultError> {
@@ -168,19 +240,26 @@ impl BackoffIntegrityProvider for AndroidBackoffIntegrityProvider {
             .attach_current_thread()
             .map_err(|err| jni_backoff_err("attach_current_thread", &err))?;
 
-        let j_vault_id = env
-            .new_string(vault_id)
-            .map_err(|err| jni_backoff_err("new_string", &err))?;
+        let str_res = env.new_string(vault_id);
+        let j_vault_id = match str_res {
+            Ok(s) => s,
+            Err(err) => return Err(jni_err(&mut env, "new_string", &err)),
+        };
 
-        env.call_method(
+        let call_res = env.call_method(
             self.backoff_manager.as_obj(),
             "registerVaultSentinel",
             "(Ljava/lang/String;)V",
             &[JValue::Object(&j_vault_id)],
-        )
-        .map_err(|err| jni_backoff_err("registerVaultSentinel", &err))?
-        .v()
-        .map_err(|err| jni_backoff_err("registerVaultSentinel.v", &err))
+        );
+        let value = match call_res {
+            Ok(val) => val,
+            Err(err) => return Err(jni_err(&mut env, "registerVaultSentinel", &err)),
+        };
+        match value.v() {
+            Ok(()) => Ok(()),
+            Err(err) => Err(jni_err(&mut env, "registerVaultSentinel.v", &err)),
+        }
     }
 }
 
@@ -193,36 +272,43 @@ impl BackoffIntegrityProvider for AndroidBackoffIntegrityProvider {
 pub extern "system" fn Java_io_github_bitdevcode_sahayak_RustBioJni_nativeInitAndroidRuntime<
     'local,
 >(
-    env: JNIEnv<'local>,
+    mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     backoff_manager: JObject<'local>,
 ) -> jint {
-    if backoff_manager.is_null() {
-        return JNI_STATUS_INVALID_INPUT;
-    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        if backoff_manager.is_null() {
+            return JNI_STATUS_INVALID_INPUT;
+        }
 
-    let Ok(vm) = env.get_java_vm() else {
-        return JNI_STATUS_INTERNAL_ERROR;
-    };
-    let Ok(global_ref) = env.new_global_ref(backoff_manager) else {
-        return JNI_STATUS_INTERNAL_ERROR;
-    };
+        let vm_res = env.get_java_vm();
+        let Ok(vm) = vm_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INTERNAL_ERROR;
+        };
+        let ref_res = env.new_global_ref(backoff_manager);
+        let Ok(global_ref) = ref_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INTERNAL_ERROR;
+        };
 
-    let provider = Arc::new(AndroidBackoffIntegrityProvider {
-        vm,
-        backoff_manager: global_ref,
-    });
-    match install_backoff_integrity_provider(provider) {
-        Ok(()) => JNI_STATUS_OK,
-        Err(_) => JNI_STATUS_INTERNAL_ERROR,
-    }
+        let provider = Arc::new(AndroidBackoffIntegrityProvider {
+            vm,
+            backoff_manager: global_ref,
+        });
+        match install_backoff_integrity_provider(provider) {
+            Ok(()) => JNI_STATUS_OK,
+            Err(_) => JNI_STATUS_INTERNAL_ERROR,
+        }
+    }))
+    .unwrap_or(JNI_STATUS_INTERNAL_ERROR)
 }
 
 /// Reads biometric slot header metadata directly from the `.sahayak` envelope into Kotlin
 /// (`BiometricSlotHeaderJni`), keeping biometric metadata completely out of Dart memory.
 #[allow(unsafe_code, non_snake_case)]
 // SAFETY: Exported symbol matches `io.github.bitdevcode.sahayak.RustBioJni.nativeReadBiometricSlotHeader`
-// using standard JNI ABI; returns a valid local `jobject` or null `JObject::null().into_raw()`.
+// using standard JNI ABI; returns a valid local `jobject` or null `std::ptr::null_mut()`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_bitdevcode_sahayak_RustBioJni_nativeReadBiometricSlotHeader<
     'local,
@@ -231,45 +317,66 @@ pub extern "system" fn Java_io_github_bitdevcode_sahayak_RustBioJni_nativeReadBi
     _class: JClass<'local>,
     vault_path: JString<'local>,
 ) -> jobject {
-    let Ok(path_java_str) = env.get_string(&vault_path) else {
-        return JObject::null().into_raw();
-    };
-    let path_str = String::from(path_java_str);
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        if vault_path.is_null() {
+            return std::ptr::null_mut();
+        }
 
-    let Ok(Some(header)) = VaultService::read_biometric_slot_header(Path::new(&path_str)) else {
-        return JObject::null().into_raw();
-    };
+        let path_res = env.get_string(&vault_path).map(String::from);
+        let Ok(path_str) = path_res else {
+            clear_pending_jni_exception(&mut env);
+            return std::ptr::null_mut();
+        };
 
-    let Ok(cls) = env.find_class(BIO_HEADER_CLASS) else {
-        return JObject::null().into_raw();
-    };
-    let Ok(j_alias) = env.new_string(&header.key_alias) else {
-        return JObject::null().into_raw();
-    };
-    let Ok(j_sec_level) = env.new_string(&header.security_level) else {
-        return JObject::null().into_raw();
-    };
-    let Ok(j_iv) = env.byte_array_from_slice(&header.iv_bytes) else {
-        return JObject::null().into_raw();
-    };
-    let Ok(j_wrapped) = env.byte_array_from_slice(&header.wrapped_bio_secret_bytes) else {
-        return JObject::null().into_raw();
-    };
+        let path = Path::new(&path_str);
+        let Ok(Some(header)) = VaultService::read_biometric_slot_header(path) else {
+            return std::ptr::null_mut();
+        };
 
-    let Ok(obj) = env.new_object(
-        cls,
-        BIO_HEADER_CTOR_SIG,
-        &[
-            JValue::Object(&j_alias),
-            JValue::Object(&j_sec_level),
-            JValue::Object(&j_iv),
-            JValue::Object(&j_wrapped),
-        ],
-    ) else {
-        return JObject::null().into_raw();
-    };
+        let cls_res = env.find_class(BIO_HEADER_CLASS);
+        let Ok(cls) = cls_res else {
+            clear_pending_jni_exception(&mut env);
+            return std::ptr::null_mut();
+        };
+        let alias_res = env.new_string(&header.key_alias);
+        let Ok(j_alias) = alias_res else {
+            clear_pending_jni_exception(&mut env);
+            return std::ptr::null_mut();
+        };
+        let sec_level_res = env.new_string(&header.security_level);
+        let Ok(j_sec_level) = sec_level_res else {
+            clear_pending_jni_exception(&mut env);
+            return std::ptr::null_mut();
+        };
+        let iv_res = env.byte_array_from_slice(&header.iv_bytes);
+        let Ok(j_iv) = iv_res else {
+            clear_pending_jni_exception(&mut env);
+            return std::ptr::null_mut();
+        };
+        let wrapped_res = env.byte_array_from_slice(&header.wrapped_bio_secret_bytes);
+        let Ok(j_wrapped) = wrapped_res else {
+            clear_pending_jni_exception(&mut env);
+            return std::ptr::null_mut();
+        };
 
-    obj.into_raw()
+        let obj_res = env.new_object(
+            cls,
+            BIO_HEADER_CTOR_SIG,
+            &[
+                JValue::Object(&j_alias),
+                JValue::Object(&j_sec_level),
+                JValue::Object(&j_iv),
+                JValue::Object(&j_wrapped),
+            ],
+        );
+        let Ok(obj) = obj_res else {
+            clear_pending_jni_exception(&mut env);
+            return std::ptr::null_mut();
+        };
+
+        obj.into_raw()
+    }))
+    .unwrap_or_else(|_| std::ptr::null_mut())
 }
 
 /// Enrolls or replaces the biometric slot on an unlocked vault, immediately re-sealing the
@@ -292,46 +399,71 @@ pub extern "system" fn Java_io_github_bitdevcode_sahayak_RustBioJni_nativeEnroll
     plaintext_bio_secret_bytes: JByteArray<'local>,
     now_unix_s: jlong,
 ) -> jint {
-    let Ok(path_str) = env.get_string(&vault_path).map(String::from) else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let Ok(alias_str) = env.get_string(&key_alias).map(String::from) else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let Ok(sec_level_str) = env.get_string(&security_level).map(String::from) else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let Ok(iv_vec) = env.convert_byte_array(&iv_bytes) else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let Ok(wrapped_vec) = env.convert_byte_array(&wrapped_bio_secret_bytes) else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let Ok(secret_vec) = env
-        .convert_byte_array(&plaintext_bio_secret_bytes)
-        .map(Zeroizing::new)
-    else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        if vault_path.is_null()
+            || key_alias.is_null()
+            || security_level.is_null()
+            || iv_bytes.is_null()
+            || wrapped_bio_secret_bytes.is_null()
+            || plaintext_bio_secret_bytes.is_null()
+        {
+            return JNI_STATUS_INVALID_INPUT;
+        }
 
-    let Ok(secret_arr): Result<[u8; KEY_LEN], _> = secret_vec.as_slice().try_into() else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let bio_secret = Zeroizing::new(secret_arr);
+        let path_res = env.get_string(&vault_path).map(String::from);
+        let Ok(path_str) = path_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
+        let alias_res = env.get_string(&key_alias).map(String::from);
+        let Ok(alias_str) = alias_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
+        let sec_level_res = env.get_string(&security_level).map(String::from);
+        let Ok(sec_level_str) = sec_level_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
+        let iv_res = env.convert_byte_array(&iv_bytes);
+        let Ok(iv_vec) = iv_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
+        let wrapped_res = env.convert_byte_array(&wrapped_bio_secret_bytes);
+        let Ok(wrapped_vec) = wrapped_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
+        let secret_res = env
+            .convert_byte_array(&plaintext_bio_secret_bytes)
+            .map(Zeroizing::new);
+        let Ok(secret_vec) = secret_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
 
-    let result = with_vault_service(|svc| {
-        svc.enroll_biometric_slot(
-            Path::new(&path_str),
-            alias_str,
-            sec_level_str,
-            &iv_vec,
-            &wrapped_vec,
-            &bio_secret,
-            now_unix_s,
-        )
-    });
+        if secret_vec.len() != KEY_LEN {
+            return JNI_STATUS_INVALID_INPUT;
+        }
+        let mut bio_secret = Zeroizing::new([0_u8; KEY_LEN]);
+        bio_secret.copy_from_slice(secret_vec.as_slice());
 
-    map_vault_result_to_jni_status(result)
+        let result = with_vault_service(|svc| {
+            svc.enroll_biometric_slot(
+                Path::new(&path_str),
+                alias_str,
+                sec_level_str,
+                &iv_vec,
+                &wrapped_vec,
+                &bio_secret,
+                now_unix_s,
+            )
+        });
+
+        map_vault_result_to_jni_status(result)
+    }))
+    .unwrap_or(JNI_STATUS_INTERNAL_ERROR)
 }
 
 /// Unlocks an existing `.sahayak` vault using a Keystore-unwrapped 32-byte `bio_slot_secret`
@@ -349,38 +481,57 @@ pub extern "system" fn Java_io_github_bitdevcode_sahayak_RustBioJni_nativeUnlock
     backoff_path: JString<'local>,
     plaintext_bio_secret_bytes: JByteArray<'local>,
 ) -> jint {
-    let Ok(path_str) = env.get_string(&vault_path).map(String::from) else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let Ok(backoff_str) = env.get_string(&backoff_path).map(String::from) else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let Ok(secret_vec) = env
-        .convert_byte_array(&plaintext_bio_secret_bytes)
-        .map(Zeroizing::new)
-    else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        if vault_path.is_null() || backoff_path.is_null() || plaintext_bio_secret_bytes.is_null() {
+            return JNI_STATUS_INVALID_INPUT;
+        }
 
-    let Ok(secret_arr): Result<[u8; KEY_LEN], _> = secret_vec.as_slice().try_into() else {
-        return JNI_STATUS_INVALID_INPUT;
-    };
-    let bio_secret = Zeroizing::new(secret_arr);
+        let path_res = env.get_string(&vault_path).map(String::from);
+        let Ok(path_str) = path_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
+        let backoff_res = env.get_string(&backoff_path).map(String::from);
+        let Ok(backoff_str) = backoff_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
+        let secret_res = env
+            .convert_byte_array(&plaintext_bio_secret_bytes)
+            .map(Zeroizing::new);
+        let Ok(secret_vec) = secret_res else {
+            clear_pending_jni_exception(&mut env);
+            return JNI_STATUS_INVALID_INPUT;
+        };
 
-    let Ok(integrity) = get_backoff_integrity_provider() else {
-        return JNI_STATUS_NOT_INITIALIZED;
-    };
+        if secret_vec.len() != KEY_LEN {
+            return JNI_STATUS_INVALID_INPUT;
+        }
+        let mut bio_secret = Zeroizing::new([0_u8; KEY_LEN]);
+        bio_secret.copy_from_slice(secret_vec.as_slice());
 
-    let result = with_vault_service(|svc| {
-        svc.unlock_vault_with_biometric_secret(
-            Path::new(&path_str),
-            Path::new(&backoff_str),
-            &bio_secret,
-            integrity.as_ref(),
-        )
-    });
+        let Ok(integrity) = get_backoff_integrity_provider() else {
+            return JNI_STATUS_NOT_INITIALIZED;
+        };
 
-    map_vault_result_to_jni_status(result.map(|_| ()))
+        let result = with_vault_service(|svc| {
+            svc.unlock_vault_with_biometric_secret(
+                Path::new(&path_str),
+                Path::new(&backoff_str),
+                &bio_secret,
+                integrity.as_ref(),
+            )
+        });
+
+        map_vault_result_to_jni_status(result.map(|_| ()))
+    }))
+    .unwrap_or(JNI_STATUS_INTERNAL_ERROR)
+}
+
+fn clear_pending_jni_exception(env: &mut JNIEnv<'_>) {
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
 }
 
 fn map_vault_result_to_jni_status(result: Result<(), VaultError>) -> jint {
@@ -401,4 +552,9 @@ fn jni_backoff_err(context: &str, err: &jni::errors::Error) -> VaultError {
     VaultError::BackoffIntegrityError {
         message: format!("JNI {context} failed: {err}"),
     }
+}
+
+fn jni_err(env: &mut JNIEnv<'_>, context: &str, err: &jni::errors::Error) -> VaultError {
+    clear_pending_jni_exception(env);
+    jni_backoff_err(context, err)
 }
