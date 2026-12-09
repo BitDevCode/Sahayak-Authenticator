@@ -1076,7 +1076,10 @@ void main() {
       expectHardenedSecretField(const Key('lock_password_field'));
 
       // 3. Manual account Base32 secret field.
-      final editorBridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final editorBridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+      );
       final editorSecurity = FakeAndroidSecurityChannel();
       await pumpApp(tester, bridge: editorBridge, security: editorSecurity);
       await tester.tap(find.byKey(const Key('home_add_account_fab')));

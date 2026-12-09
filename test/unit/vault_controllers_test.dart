@@ -80,65 +80,62 @@ void main() {
       expect(formatBackoffDuration(125), '2m 05s');
     });
 
-    test(
-      'computeTotpCountdown counts down in pure Dart and detects period rollover',
-      () {
-        const syncedOtp = LiveOtp(
-          accountId: 'a1',
-          formattedCode: '482 910',
-          rawCode: '482910',
-          periodSeconds: 30,
-          remainingSeconds: 6,
-          progress: 6 / 30,
-          isExpiringSoon: false,
-        );
-        // 1765000014 % 30 == 24 -> 6s remaining.
-        const syncedAt = 1765000014;
+    test('computeTotpCountdown counts down in pure Dart and detects period rollover', () {
+      const syncedOtp = LiveOtp(
+        accountId: 'a1',
+        formattedCode: '482 910',
+        rawCode: '482910',
+        periodSeconds: 30,
+        remainingSeconds: 6,
+        progress: 6 / 30,
+        isExpiringSoon: false,
+      );
+      // 1765000014 % 30 == 24 -> 6s remaining.
+      const syncedAt = 1765000014;
 
-        final atSync = computeTotpCountdown(
-          liveOtp: syncedOtp,
-          periodSeconds: 30,
-          syncedAtUnixS: syncedAt,
-          nowUnixS: syncedAt,
-        );
-        expect(atSync.remainingSeconds, 6);
-        expect(atSync.isExpiringSoon, isFalse);
+      final atSync = computeTotpCountdown(
+        liveOtp: syncedOtp,
+        periodSeconds: 30,
+        syncedAtUnixS: syncedAt,
+        nowUnixS: syncedAt,
+      );
+      expect(atSync.remainingSeconds, 6);
+      expect(atSync.isExpiringSoon, isFalse);
 
-        final twoSecondsLater = computeTotpCountdown(
-          liveOtp: syncedOtp,
-          periodSeconds: 30,
-          syncedAtUnixS: syncedAt,
-          nowUnixS: syncedAt + 2,
-        );
-        expect(twoSecondsLater.remainingSeconds, 4);
-        expect(twoSecondsLater.isExpiringSoon, isTrue);
+      final twoSecondsLater = computeTotpCountdown(
+        liveOtp: syncedOtp,
+        periodSeconds: 30,
+        syncedAtUnixS: syncedAt,
+        nowUnixS: syncedAt + 2,
+      );
+      expect(twoSecondsLater.remainingSeconds, 4);
+      expect(twoSecondsLater.isExpiringSoon, isTrue);
 
-        const state = VaultHomeState(
-          items: [
-            AccountOtpView(
-              account: AccountSummary(
-                id: 'a1',
-                issuer: 'GitHub',
-                accountName: 'bitdevcode',
-                otpType: VaultOtpType.totp,
-                algorithm: VaultHashAlgorithm.sha1,
-                digits: 6,
-                period: 30,
-                counter: 0,
-                tags: [],
-                pinned: false,
-                updatedAt: syncedAt,
-              ),
-              liveOtp: syncedOtp,
+      const state = VaultHomeState(
+        items: [
+          AccountOtpView(
+            account: AccountSummary(
+              id: 'a1',
+              issuer: 'GitHub',
+              accountName: 'bitdevcode',
+              otpType: VaultOtpType.totp,
+              algorithm: VaultHashAlgorithm.sha1,
+              digits: 6,
+              period: 30,
+              counter: 0,
+              tags: [],
+              pinned: false,
+              updatedAt: syncedAt,
             ),
-          ],
-          availableTags: [],
-          syncedAtUnixS: syncedAt,
-        );
-        expect(state.needsOtpRolloverRefresh(syncedAt + 5), isFalse);
-        expect(state.needsOtpRolloverRefresh(syncedAt + 6), isTrue);
-      },
-    );
+            liveOtp: syncedOtp,
+          ),
+        ],
+        availableTags: [],
+        syncedAtUnixS: syncedAt,
+      );
+      expect(state.needsOtpRolloverRefresh(syncedAt + 5), isFalse);
+      expect(state.needsOtpRolloverRefresh(syncedAt + 6), isTrue);
+    });
   });
 
   group('VaultSessionController & lifecycle lock', () {
@@ -207,404 +204,368 @@ void main() {
       },
     );
 
-    test(
-      'lockAndPurgeUnlockedProviders locks Rust, clears clipboard, and purges filters',
-      () async {
-        final bridge = FakeVaultBridgeClient(
-          exists: true,
-          isUnlocked: true,
-          initialAccounts: const [
-            AccountSummary(
-              id: 'a1',
-              issuer: 'GitHub',
-              accountName: 'bitdevcode',
-              otpType: VaultOtpType.totp,
-              algorithm: VaultHashAlgorithm.sha1,
-              digits: 6,
-              period: 30,
-              counter: 0,
-              tags: ['Work'],
-              pinned: false,
-              updatedAt: 1765000000,
-            ),
-          ],
-        );
-        final security = FakeAndroidSecurityChannel();
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-        );
-        addTearDown(container.dispose);
+    test('lockAndPurgeUnlockedProviders locks Rust, clears clipboard, and purges filters', () async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'a1',
+            issuer: 'GitHub',
+            accountName: 'bitdevcode',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: ['Work'],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+      );
+      addTearDown(container.dispose);
 
-        await container.read(vaultSessionProvider.future);
-        await container.read(vaultHomeControllerProvider.future);
-        container.read(searchQueryProvider.notifier).setQuery('GitHub');
-        container.read(selectedTagProvider.notifier).select('Work');
-        container.read(revealedAccountIdsProvider.notifier).toggle('a1');
+      await container.read(vaultSessionProvider.future);
+      await container.read(vaultHomeControllerProvider.future);
+      container.read(searchQueryProvider.notifier).setQuery('GitHub');
+      container.read(selectedTagProvider.notifier).select('Work');
+      container.read(revealedAccountIdsProvider.notifier).toggle('a1');
 
-        await lockAndPurgeUnlockedProviders(container);
+      await lockAndPurgeUnlockedProviders(container);
 
-        expect(bridge.lockCallCount, 1);
-        expect(security.clearClipboardCallCount, 1);
-        expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
-        expect(container.read(searchQueryProvider), isEmpty);
-        expect(container.read(selectedTagProvider), isNull);
-        expect(container.read(revealedAccountIdsProvider), isEmpty);
-      },
-    );
+      expect(bridge.lockCallCount, 1);
+      expect(security.clearClipboardCallCount, 1);
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+      expect(container.read(searchQueryProvider), isEmpty);
+      expect(container.read(selectedTagProvider), isNull);
+      expect(container.read(revealedAccountIdsProvider), isEmpty);
+    });
 
-    test(
-      'lockAndPurgeUnlockedProviders preserves clipboard when clearClipboard is false (background auto-lock)',
-      () async {
-        final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
-        final security = FakeAndroidSecurityChannel();
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-        );
-        addTearDown(container.dispose);
+    test('lockAndPurgeUnlockedProviders preserves clipboard when clearClipboard is false (background auto-lock)', () async {
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final security = FakeAndroidSecurityChannel();
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+      );
+      addTearDown(container.dispose);
 
-        await container.read(vaultSessionProvider.future);
-        await lockAndPurgeUnlockedProviders(container, clearClipboard: false);
+      await container.read(vaultSessionProvider.future);
+      await lockAndPurgeUnlockedProviders(container, clearClipboard: false);
 
-        expect(bridge.lockCallCount, 1);
-        expect(security.clearClipboardCallCount, 0);
-        expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
-      },
-    );
+      expect(bridge.lockCallCount, 1);
+      expect(security.clearClipboardCallCount, 0);
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+    });
 
-    test(
-      'Unlock -> Lock -> Re-unlock -> TOTP rollover succeeds with zero VaultLockedFailure and zero intermediate FFI calls',
-      () async {
-        // 1765000018 % 30 == 28 -> 2 seconds remaining before step rollover at 1765000020.
-        var nowUnixS = 1765000018;
-        final bridge = FakeVaultBridgeClient(
-          exists: true,
-          dynamicTotpCodes: true,
-          initialAccounts: const [
-            AccountSummary(
-              id: 'a1',
-              issuer: 'GitHub',
-              accountName: 'bitdevcode',
-              otpType: VaultOtpType.totp,
-              algorithm: VaultHashAlgorithm.sha1,
-              digits: 6,
-              period: 30,
-              counter: 0,
-              tags: ['Work'],
-              pinned: false,
-              updatedAt: 1765000000,
-            ),
-          ],
-        );
-        final security = FakeAndroidSecurityChannel();
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-          clock: () => nowUnixS,
-        );
-        addTearDown(container.dispose);
+    test('Unlock -> Lock -> Re-unlock -> TOTP rollover succeeds with zero VaultLockedFailure and zero intermediate FFI calls', () async {
+      // 1765000018 % 30 == 28 -> 2 seconds remaining before step rollover at 1765000020.
+      var nowUnixS = 1765000018;
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        dynamicTotpCodes: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'a1',
+            issuer: 'GitHub',
+            accountName: 'bitdevcode',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: ['Work'],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+        clock: () => nowUnixS,
+      );
+      addTearDown(container.dispose);
 
-        // Keep providers subscribed like a mounted widget tree.
-        final homeSub = container.listen(
-          vaultHomeControllerProvider,
-          (_, _) {},
-        );
-        final clockSub = container.listen(totpClockProvider, (_, _) {});
-        addTearDown(homeSub.close);
-        addTearDown(clockSub.close);
+      // Keep providers subscribed like a mounted widget tree.
+      final homeSub = container.listen(vaultHomeControllerProvider, (_, _) {});
+      final clockSub = container.listen(totpClockProvider, (_, _) {});
+      addTearDown(homeSub.close);
+      addTearDown(clockSub.close);
 
-        await container.read(vaultSessionProvider.future);
-        final sessionNotifier = container.read(vaultSessionProvider.notifier);
+      await container.read(vaultSessionProvider.future);
+      final sessionNotifier = container.read(vaultSessionProvider.notifier);
 
-        // 1. Initial unlock.
-        expect(
-          await sessionNotifier.unlockWithPassword('correct-horse-battery'),
-          isNull,
-        );
-        final firstHome = await container.read(
-          vaultHomeControllerProvider.future,
-        );
-        final initialCode = firstHome.items.single.liveOtp.rawCode;
-        expect(firstHome.items.single.liveOtp.remainingSeconds, 2);
+      // 1. Initial unlock.
+      expect(
+        await sessionNotifier.unlockWithPassword('correct-horse-battery'),
+        isNull,
+      );
+      final firstHome = await container.read(
+        vaultHomeControllerProvider.future,
+      );
+      final initialCode = firstHome.items.single.liveOtp.rawCode;
+      expect(firstHome.items.single.liveOtp.remainingSeconds, 2);
 
-        // 2. Lock vault via strict teardown helper.
-        await lockAndPurgeUnlockedProviders(container);
-        expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
-        expect(container.read(vaultHomeControllerProvider).hasError, isFalse);
+      // 2. Lock vault via strict teardown helper.
+      await lockAndPurgeUnlockedProviders(container);
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+      expect(container.read(vaultHomeControllerProvider).hasError, isFalse);
 
-        // 3. Re-unlock with password and verify zero VaultLockedFailure errors.
-        expect(
-          await sessionNotifier.unlockWithPassword('correct-horse-battery'),
-          isNull,
-        );
-        final secondHome = await container.read(
-          vaultHomeControllerProvider.future,
-        );
-        expect(container.read(vaultHomeControllerProvider).hasError, isFalse);
-        expect(secondHome.items.single.liveOtp.rawCode, initialCode);
+      // 3. Re-unlock with password and verify zero VaultLockedFailure errors.
+      expect(
+        await sessionNotifier.unlockWithPassword('correct-horse-battery'),
+        isNull,
+      );
+      final secondHome = await container.read(
+        vaultHomeControllerProvider.future,
+      );
+      expect(container.read(vaultHomeControllerProvider).hasError, isFalse);
+      expect(secondHome.items.single.liveOtp.rawCode, initialCode);
 
-        final listCallsAfterReunlock = bridge.listAccountsCallCount;
-        final otpCallsAfterReunlock = bridge.computeLiveOtpsCallCount;
+      final listCallsAfterReunlock = bridge.listAccountsCallCount;
+      final otpCallsAfterReunlock = bridge.computeLiveOtpsCallCount;
 
-        // 4. Advance 1s inside the same TOTP step: zero Rust FFI calls.
-        nowUnixS = 1765000019;
-        container.read(totpClockProvider.notifier).syncNow();
-        await Future<void>.delayed(Duration.zero);
-        expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock);
-        expect(bridge.listAccountsCallCount, listCallsAfterReunlock);
+      // 4. Advance 1s inside the same TOTP step: zero Rust FFI calls.
+      nowUnixS = 1765000019;
+      container.read(totpClockProvider.notifier).syncNow();
+      await Future<void>.delayed(Duration.zero);
+      expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock);
+      expect(bridge.listAccountsCallCount, listCallsAfterReunlock);
 
-        // 5. Advance across the 30s TOTP boundary: refreshes live OTPs only.
-        nowUnixS = 1765000020;
-        container.read(totpClockProvider.notifier).syncNow();
-        await Future<void>.delayed(Duration.zero);
+      // 5. Advance across the 30s TOTP boundary: refreshes live OTPs only.
+      nowUnixS = 1765000020;
+      container.read(totpClockProvider.notifier).syncNow();
+      await Future<void>.delayed(Duration.zero);
 
-        expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock + 1);
-        expect(bridge.listAccountsCallCount, listCallsAfterReunlock);
+      expect(bridge.computeLiveOtpsCallCount, otpCallsAfterReunlock + 1);
+      expect(bridge.listAccountsCallCount, listCallsAfterReunlock);
 
-        final rolledOver = container.read(vaultHomeControllerProvider).value!;
-        expect(rolledOver.items.single.liveOtp.rawCode, isNot(initialCode));
-        expect(rolledOver.items.single.liveOtp.remainingSeconds, 30);
-      },
-    );
+      final rolledOver = container.read(vaultHomeControllerProvider).value!;
+      expect(rolledOver.items.single.liveOtp.rawCode, isNot(initialCode));
+      expect(rolledOver.items.single.liveOtp.remainingSeconds, 30);
+    });
   });
 
   group('SettingsBackupController & AccountEditorController', () {
-    test(
-      'disabling biometrics captures alias natively, commits Rust disable first, then deletes stale Keystore key',
-      () async {
-        final orderLog = <String>[];
-        final bridge = FakeVaultBridgeClient(
-          exists: true,
-          isUnlocked: true,
-          biometricSlotPresent: true,
-        )..sharedOrderLog = orderLog;
-        final security = FakeAndroidSecurityChannel()
-          ..sharedOrderLog = orderLog;
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-        );
-        addTearDown(container.dispose);
+    test('disabling biometrics captures alias natively, commits Rust disable first, then deletes stale Keystore key', () async {
+      final orderLog = <String>[];
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        biometricSlotPresent: true,
+      )..sharedOrderLog = orderLog;
+      final security = FakeAndroidSecurityChannel()..sharedOrderLog = orderLog;
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+      );
+      addTearDown(container.dispose);
 
-        await container.read(vaultSessionProvider.future);
-        final failure = await container
-            .read(settingsBackupControllerProvider.notifier)
-            .setBiometricsEnabled(
-              enabled: false,
-              promptTitle: 'Bio',
-              promptSubtitle: 'Sub',
-              negativeButtonText: 'Cancel',
-            );
+      await container.read(vaultSessionProvider.future);
+      final failure = await container
+          .read(settingsBackupControllerProvider.notifier)
+          .setBiometricsEnabled(
+            enabled: false,
+            promptTitle: 'Bio',
+            promptSubtitle: 'Sub',
+            negativeButtonText: 'Cancel',
+          );
 
-        expect(failure, isNull);
-        expect(orderLog, [
+      expect(failure, isNull);
+      expect(orderLog, [
+        'captureActiveBiometricAliasForCleanup',
+        'disableBiometricSlot',
+        'commitStaleBiometricCleanup:true',
+      ]);
+      expect(security.callLog, isNot(contains('deleteBiometricKey')));
+      expect(security.cleanedAliases, contains('sahayak_bio_v1_active'));
+      expect(security.activeAlias, isNull);
+      expect(bridge.disableBiometricSlotCallCount, 1);
+      expect(
+        container.read(vaultSessionProvider).value?.biometricSlotPresent,
+        isFalse,
+      );
+    });
+
+    test('disabling biometrics preserves Keystore key when Rust disableBiometricSlot fails', () async {
+      final orderLog = <String>[];
+      final bridge =
+          FakeVaultBridgeClient(
+              exists: true,
+              isUnlocked: true,
+              biometricSlotPresent: true,
+            )
+            ..sharedOrderLog = orderLog
+            ..nextDisableBiometricSlotFailure = const VaultLockedFailure();
+      final security = FakeAndroidSecurityChannel()..sharedOrderLog = orderLog;
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+      );
+      addTearDown(container.dispose);
+
+      await container.read(vaultSessionProvider.future);
+      final failure = await container
+          .read(settingsBackupControllerProvider.notifier)
+          .setBiometricsEnabled(
+            enabled: false,
+            promptTitle: 'Bio',
+            promptSubtitle: 'Sub',
+            negativeButtonText: 'Cancel',
+          );
+
+      expect(failure, isA<VaultLockedFailure>());
+      expect(orderLog, [
+        'captureActiveBiometricAliasForCleanup',
+        'disableBiometricSlot',
+        'commitStaleBiometricCleanup:false',
+      ]);
+      expect(security.cleanedAliases, isEmpty);
+      expect(security.activeAlias, 'sahayak_bio_v1_active');
+      expect(container.read(settingsBackupControllerProvider).isBusy, isFalse);
+    });
+
+    test('export backup formats timestamped filename and Replace restore cleans stale alias', () async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        biometricSlotPresent: true,
+      );
+      final security = FakeAndroidSecurityChannel(
+        activeAlias: 'sahayak_bio_v1_old_vault',
+      );
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+      );
+      addTearDown(container.dispose);
+
+      await container.read(vaultSessionProvider.future);
+      await container.read(vaultHomeControllerProvider.future);
+
+      final settingsNotifier = container.read(
+        settingsBackupControllerProvider.notifier,
+      );
+      final (saved, exportErr) = await settingsNotifier.exportEncryptedBackup(
+        confirmMasterPassword: 'correct-horse-battery',
+      );
+      expect(saved, isTrue);
+      expect(exportErr, isNull);
+      expect(
+        security.lastExportedFileName,
+        matches(RegExp(r'^sahayak-backup-\d{8}-\d{4}\.sahayak$')),
+      );
+
+      // Merge restore adds incoming account.
+      final (mergedStatus, mergeErr) = await settingsNotifier.executeRestore(
+        backupBytes: Uint8List.fromList([1, 2, 3]),
+        backupPassword: 'correct-horse-battery',
+        mode: VaultRestoreMode.merge,
+        confirmReplace: false,
+        conflictResolutions: const [],
+      );
+      expect(mergeErr, isNull);
+      expect(mergedStatus?.accountCount, 1);
+
+      // Replace restore cleans up the stale biometric alias natively after Rust commits.
+      final (replacedStatus, replaceErr) = await settingsNotifier
+          .executeRestore(
+            backupBytes: Uint8List.fromList([1, 2, 3]),
+            backupPassword: 'correct-horse-battery',
+            mode: VaultRestoreMode.replace,
+            confirmReplace: true,
+            conflictResolutions: const [],
+          );
+      expect(replaceErr, isNull);
+      expect(replacedStatus?.accountCount, 1);
+      expect(
+        security.callLog,
+        containsAllInOrder([
           'captureActiveBiometricAliasForCleanup',
-          'disableBiometricSlot',
           'commitStaleBiometricCleanup:true',
-        ]);
-        expect(security.callLog, isNot(contains('deleteBiometricKey')));
-        expect(security.cleanedAliases, contains('sahayak_bio_v1_active'));
-        expect(security.activeAlias, isNull);
-        expect(bridge.disableBiometricSlotCallCount, 1);
-        expect(
-          container.read(vaultSessionProvider).value?.biometricSlotPresent,
-          isFalse,
-        );
-      },
-    );
+        ]),
+      );
+      expect(security.cleanedAliases, contains('sahayak_bio_v1_old_vault'));
+    });
 
-    test(
-      'disabling biometrics preserves Keystore key when Rust disableBiometricSlot fails',
-      () async {
-        final orderLog = <String>[];
-        final bridge = FakeVaultBridgeClient(
-          exists: true,
-          isUnlocked: true,
-          biometricSlotPresent: true,
-        )
-          ..sharedOrderLog = orderLog
-          ..nextDisableBiometricSlotFailure = const VaultLockedFailure();
-        final security = FakeAndroidSecurityChannel()
-          ..sharedOrderLog = orderLog;
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-        );
-        addTearDown(container.dispose);
+    test('AccountEditorController validates Base32 live, decodes QR image, and zeroes image bytes', () async {
+      final qrBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D]);
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final security = FakeAndroidSecurityChannel()..nextQrImageBytes = qrBytes;
+      final decoder = FakeQrImageDecoder(
+        decodedText: 'otpauth://totp/GitHub:bitdevcode?secret=JBSWY3DPEHPK3PXP',
+      );
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+        qrDecoder: decoder,
+      );
+      addTearDown(container.dispose);
 
-        await container.read(vaultSessionProvider.future);
-        final failure = await container
-            .read(settingsBackupControllerProvider.notifier)
-            .setBiometricsEnabled(
-              enabled: false,
-              promptTitle: 'Bio',
-              promptSubtitle: 'Sub',
-              negativeButtonText: 'Cancel',
-            );
+      await container.read(vaultSessionProvider.future);
+      await container.read(vaultHomeControllerProvider.future);
 
-        expect(failure, isA<VaultLockedFailure>());
-        expect(orderLog, [
-          'captureActiveBiometricAliasForCleanup',
-          'disableBiometricSlot',
-          'commitStaleBiometricCleanup:false',
-        ]);
-        expect(security.cleanedAliases, isEmpty);
-        expect(security.activeAlias, 'sahayak_bio_v1_active');
-        expect(
-          container.read(settingsBackupControllerProvider).isBusy,
-          isFalse,
-        );
-      },
-    );
+      final editor = container.read(accountEditorControllerProvider.notifier);
+      expect(editor.validateBase32Live('BAD!'), isFalse);
+      expect(editor.validateBase32Live('JBSWY3DPEHPK3PXP'), isTrue);
 
-    test(
-      'export backup formats timestamped filename and Replace restore cleans stale alias',
-      () async {
-        final bridge = FakeVaultBridgeClient(
-          exists: true,
-          isUnlocked: true,
-          biometricSlotPresent: true,
-        );
-        final security = FakeAndroidSecurityChannel(
-          activeAlias: 'sahayak_bio_v1_old_vault',
-        );
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-        );
-        addTearDown(container.dispose);
+      final uri = await editor.pickAndDecodeQrImage();
+      expect(uri, isNotNull);
+      expect(qrBytes.every((b) => b == 0), isTrue);
+      expect(
+        container.read(accountEditorControllerProvider).scannedPreview?.issuer,
+        'GitHub',
+      );
 
-        await container.read(vaultSessionProvider.future);
-        await container.read(vaultHomeControllerProvider.future);
+      final saved = await editor.saveFromUri(uri!);
+      expect(saved?.issuer, 'GitHub');
+      expect(bridge.accounts.length, 1);
+    });
 
-        final settingsNotifier = container.read(
-          settingsBackupControllerProvider.notifier,
-        );
-        final (saved, exportErr) = await settingsNotifier.exportEncryptedBackup(
-          confirmMasterPassword: 'correct-horse-battery',
-        );
-        expect(saved, isTrue);
-        expect(exportErr, isNull);
-        expect(
-          security.lastExportedFileName,
-          matches(RegExp(r'^sahayak-backup-\d{8}-\d{4}\.sahayak$')),
-        );
+    test('AccountEditorController zeroes QR bytes on decode failure and recovers cleanly from throwing decoder', () async {
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final failBytes = Uint8List.fromList([0xAA, 0xBB, 0xCC, 0xDD]);
+      final security = FakeAndroidSecurityChannel()
+        ..nextQrImageBytes = failBytes;
+      final decoder = FakeQrImageDecoder();
+      final container = await createContainer(
+        bridge: bridge,
+        security: security,
+        qrDecoder: decoder,
+      );
+      addTearDown(container.dispose);
 
-        // Merge restore adds incoming account.
-        final (mergedStatus, mergeErr) = await settingsNotifier.executeRestore(
-          backupBytes: Uint8List.fromList([1, 2, 3]),
-          backupPassword: 'correct-horse-battery',
-          mode: VaultRestoreMode.merge,
-          confirmReplace: false,
-          conflictResolutions: const [],
-        );
-        expect(mergeErr, isNull);
-        expect(mergedStatus?.accountCount, 1);
+      await container.read(vaultSessionProvider.future);
+      final editor = container.read(accountEditorControllerProvider.notifier);
 
-        // Replace restore cleans up the stale biometric alias natively after Rust commits.
-        final (replacedStatus, replaceErr) = await settingsNotifier
-            .executeRestore(
-              backupBytes: Uint8List.fromList([1, 2, 3]),
-              backupPassword: 'correct-horse-battery',
-              mode: VaultRestoreMode.replace,
-              confirmReplace: true,
-              conflictResolutions: const [],
-            );
-        expect(replaceErr, isNull);
-        expect(replacedStatus?.accountCount, 1);
-        expect(
-          security.callLog,
-          containsAllInOrder([
-            'captureActiveBiometricAliasForCleanup',
-            'commitStaleBiometricCleanup:true',
-          ]),
-        );
-        expect(security.cleanedAliases, contains('sahayak_bio_v1_old_vault'));
-      },
-    );
+      // Null decode result still scrubs image buffer and resets submitting state.
+      final nullUri = await editor.pickAndDecodeQrImage();
+      expect(nullUri, isNull);
+      expect(failBytes.every((b) => b == 0), isTrue);
+      final afterNull = container.read(accountEditorControllerProvider);
+      expect(afterNull.isSubmitting, isFalse);
+      expect(afterNull.failure, isA<InvalidOtpUriFailure>());
 
-    test(
-      'AccountEditorController validates Base32 live, decodes QR image, and zeroes image bytes',
-      () async {
-        final qrBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D]);
-        final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
-        final security = FakeAndroidSecurityChannel()
-          ..nextQrImageBytes = qrBytes;
-        final decoder = FakeQrImageDecoder(
-          decodedText:
-              'otpauth://totp/GitHub:bitdevcode?secret=JBSWY3DPEHPK3PXP',
-        );
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-          qrDecoder: decoder,
-        );
-        addTearDown(container.dispose);
+      // Unexpected non-AppFailure exception from decoder is caught cleanly and scrubs buffer.
+      final throwBytes = Uint8List.fromList([0x11, 0x22, 0x33, 0x44]);
+      security.nextQrImageBytes = throwBytes;
+      decoder.errorToThrow = StateError('corrupt image buffer');
 
-        await container.read(vaultSessionProvider.future);
-        await container.read(vaultHomeControllerProvider.future);
-
-        final editor = container.read(accountEditorControllerProvider.notifier);
-        expect(editor.validateBase32Live('BAD!'), isFalse);
-        expect(editor.validateBase32Live('JBSWY3DPEHPK3PXP'), isTrue);
-
-        final uri = await editor.pickAndDecodeQrImage();
-        expect(uri, isNotNull);
-        expect(qrBytes.every((b) => b == 0), isTrue);
-        expect(
-          container
-              .read(accountEditorControllerProvider)
-              .scannedPreview
-              ?.issuer,
-          'GitHub',
-        );
-
-        final saved = await editor.saveFromUri(uri!);
-        expect(saved?.issuer, 'GitHub');
-        expect(bridge.accounts.length, 1);
-      },
-    );
-
-    test(
-      'AccountEditorController zeroes QR bytes on decode failure and recovers cleanly from throwing decoder',
-      () async {
-        final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
-        final failBytes = Uint8List.fromList([0xAA, 0xBB, 0xCC, 0xDD]);
-        final security = FakeAndroidSecurityChannel()
-          ..nextQrImageBytes = failBytes;
-        final decoder = FakeQrImageDecoder();
-        final container = await createContainer(
-          bridge: bridge,
-          security: security,
-          qrDecoder: decoder,
-        );
-        addTearDown(container.dispose);
-
-        await container.read(vaultSessionProvider.future);
-        final editor = container.read(accountEditorControllerProvider.notifier);
-
-        // Null decode result still scrubs image buffer and resets submitting state.
-        final nullUri = await editor.pickAndDecodeQrImage();
-        expect(nullUri, isNull);
-        expect(failBytes.every((b) => b == 0), isTrue);
-        final afterNull = container.read(accountEditorControllerProvider);
-        expect(afterNull.isSubmitting, isFalse);
-        expect(afterNull.failure, isA<InvalidOtpUriFailure>());
-
-        // Unexpected non-AppFailure exception from decoder is caught cleanly and scrubs buffer.
-        final throwBytes = Uint8List.fromList([0x11, 0x22, 0x33, 0x44]);
-        security.nextQrImageBytes = throwBytes;
-        decoder.errorToThrow = StateError('corrupt image buffer');
-
-        final errorUri = await editor.pickAndDecodeQrImage();
-        expect(errorUri, isNull);
-        expect(throwBytes.every((b) => b == 0), isTrue);
-        final afterThrow = container.read(accountEditorControllerProvider);
-        expect(afterThrow.isSubmitting, isFalse);
-        expect(afterThrow.failure, isA<UnexpectedVaultFailure>());
-      },
-    );
+      final errorUri = await editor.pickAndDecodeQrImage();
+      expect(errorUri, isNull);
+      expect(throwBytes.every((b) => b == 0), isTrue);
+      final afterThrow = container.read(accountEditorControllerProvider);
+      expect(afterThrow.isSubmitting, isFalse);
+      expect(afterThrow.failure, isA<UnexpectedVaultFailure>());
+    });
   });
 
   group('App preferences, formatting, sorting & diagnostics', () {
@@ -648,158 +609,152 @@ void main() {
       },
     );
 
-    test(
-      'formatOtpCode, formatMaskedOtpCode, issuerMonogram, and filterAndSortAccounts cover all modes',
-      () {
-        expect(
-          formatOtpCode('482910', digitStyle: OtpDigitStyle.grouped),
-          '482 910',
-        );
-        expect(
-          formatOtpCode('482910', digitStyle: OtpDigitStyle.continuous),
-          '482910',
-        );
-        expect(
-          formatOtpCode('48291034', digitStyle: OtpDigitStyle.grouped),
-          '4829 1034',
-        );
-        expect(
-          formatOtpCode('48291034', digitStyle: OtpDigitStyle.continuous),
-          '48291034',
-        );
+    test('formatOtpCode, formatMaskedOtpCode, issuerMonogram, and filterAndSortAccounts cover all modes', () {
+      expect(
+        formatOtpCode('482910', digitStyle: OtpDigitStyle.grouped),
+        '482 910',
+      );
+      expect(
+        formatOtpCode('482910', digitStyle: OtpDigitStyle.continuous),
+        '482910',
+      );
+      expect(
+        formatOtpCode('48291034', digitStyle: OtpDigitStyle.grouped),
+        '4829 1034',
+      );
+      expect(
+        formatOtpCode('48291034', digitStyle: OtpDigitStyle.continuous),
+        '48291034',
+      );
 
-        expect(
-          formatMaskedOtpCode(digits: 6, digitStyle: OtpDigitStyle.grouped),
-          '••• •••',
-        );
-        expect(
-          formatMaskedOtpCode(digits: 6, digitStyle: OtpDigitStyle.continuous),
-          '••••••',
-        );
-        expect(
-          formatMaskedOtpCode(digits: 8, digitStyle: OtpDigitStyle.grouped),
-          '•••• ••••',
-        );
-        expect(
-          formatMaskedOtpCode(digits: 8, digitStyle: OtpDigitStyle.continuous),
-          '••••••••',
-        );
+      expect(
+        formatMaskedOtpCode(digits: 6, digitStyle: OtpDigitStyle.grouped),
+        '••• •••',
+      );
+      expect(
+        formatMaskedOtpCode(digits: 6, digitStyle: OtpDigitStyle.continuous),
+        '••••••',
+      );
+      expect(
+        formatMaskedOtpCode(digits: 8, digitStyle: OtpDigitStyle.grouped),
+        '•••• ••••',
+      );
+      expect(
+        formatMaskedOtpCode(digits: 8, digitStyle: OtpDigitStyle.continuous),
+        '••••••••',
+      );
 
-        expect(issuerMonogram('Proton Mail', 'a@b.org'), 'PM');
-        expect(issuerMonogram('GitHub', 'dev@example.org'), 'GI');
-        expect(issuerMonogram('', 'alice@example.org'), 'AE');
-        expect(issuerMonogram('', ''), '?');
+      expect(issuerMonogram('Proton Mail', 'a@b.org'), 'PM');
+      expect(issuerMonogram('GitHub', 'dev@example.org'), 'GI');
+      expect(issuerMonogram('', 'alice@example.org'), 'AE');
+      expect(issuerMonogram('', ''), '?');
 
-        AccountOtpView makeItem({
-          required String id,
-          required String issuer,
-          required String accountName,
-          bool pinned = false,
-        }) => AccountOtpView(
-          account: AccountSummary(
-            id: id,
-            issuer: issuer,
-            accountName: accountName,
-            otpType: VaultOtpType.totp,
-            algorithm: VaultHashAlgorithm.sha1,
-            digits: 6,
-            period: 30,
-            counter: 0,
-            tags: const [],
-            pinned: pinned,
-            updatedAt: 1765000000,
-          ),
-          liveOtp: LiveOtp(
-            accountId: id,
-            formattedCode: '123 456',
-            rawCode: '123456',
-            periodSeconds: 30,
-            remainingSeconds: 20,
-            progress: 20 / 30,
-            isExpiringSoon: false,
-          ),
-        );
+      AccountOtpView makeItem({
+        required String id,
+        required String issuer,
+        required String accountName,
+        bool pinned = false,
+      }) => AccountOtpView(
+        account: AccountSummary(
+          id: id,
+          issuer: issuer,
+          accountName: accountName,
+          otpType: VaultOtpType.totp,
+          algorithm: VaultHashAlgorithm.sha1,
+          digits: 6,
+          period: 30,
+          counter: 0,
+          tags: const [],
+          pinned: pinned,
+          updatedAt: 1765000000,
+        ),
+        liveOtp: LiveOtp(
+          accountId: id,
+          formattedCode: '123 456',
+          rawCode: '123456',
+          periodSeconds: 30,
+          remainingSeconds: 20,
+          progress: 20 / 30,
+          isExpiringSoon: false,
+        ),
+      );
 
-        final items = [
-          makeItem(id: '1', issuer: 'Zeta', accountName: 'alpha@example.org'),
-          makeItem(id: '2', issuer: 'Beta', accountName: 'zulu@example.org'),
-          makeItem(
-            id: '3',
-            issuer: 'Gamma',
-            accountName: 'mid@example.org',
-            pinned: true,
-          ),
-        ];
+      final items = [
+        makeItem(id: '1', issuer: 'Zeta', accountName: 'alpha@example.org'),
+        makeItem(id: '2', issuer: 'Beta', accountName: 'zulu@example.org'),
+        makeItem(
+          id: '3',
+          issuer: 'Gamma',
+          accountName: 'mid@example.org',
+          pinned: true,
+        ),
+      ];
 
-        final asc = filterAndSortAccounts(
-          items: items,
-          query: '',
-          selectedTag: null,
-        );
-        expect(asc.map((e) => e.account.issuer).toList(), [
-          'Gamma',
-          'Beta',
-          'Zeta',
-        ]);
+      final asc = filterAndSortAccounts(
+        items: items,
+        query: '',
+        selectedTag: null,
+      );
+      expect(asc.map((e) => e.account.issuer).toList(), [
+        'Gamma',
+        'Beta',
+        'Zeta',
+      ]);
 
-        final desc = filterAndSortAccounts(
-          items: items,
-          query: '',
-          selectedTag: null,
-          sortOrder: AccountSortOrder.issuerDesc,
-        );
-        expect(desc.map((e) => e.account.issuer).toList(), [
-          'Gamma',
-          'Zeta',
-          'Beta',
-        ]);
+      final desc = filterAndSortAccounts(
+        items: items,
+        query: '',
+        selectedTag: null,
+        sortOrder: AccountSortOrder.issuerDesc,
+      );
+      expect(desc.map((e) => e.account.issuer).toList(), [
+        'Gamma',
+        'Zeta',
+        'Beta',
+      ]);
 
-        final byAccount = filterAndSortAccounts(
-          items: items,
-          query: '',
-          selectedTag: null,
+      final byAccount = filterAndSortAccounts(
+        items: items,
+        query: '',
+        selectedTag: null,
+        sortOrder: AccountSortOrder.accountAsc,
+      );
+      expect(byAccount.map((e) => e.account.accountName).toList(), [
+        'mid@example.org',
+        'alpha@example.org',
+        'zulu@example.org',
+      ]);
+    });
+
+    test('formatDiagnosticInfo includes non-sensitive environment metadata and zero secrets', () {
+      final report = formatDiagnosticInfo(
+        diagnostics: const DeviceDiagnostics(
+          androidSdkInt: 35,
+          primaryAbi: 'armeabi-v7a',
+        ),
+        prefs: const AppPreferences(
+          themePreference: AppThemePreference.amoled,
+          autoLockOption: AutoLockOption.thirtySeconds,
+          privacyMaskByDefault: true,
+          searchBarPosition: SearchBarPosition.bottom,
+          digitStyle: OtpDigitStyle.continuous,
           sortOrder: AccountSortOrder.accountAsc,
-        );
-        expect(byAccount.map((e) => e.account.accountName).toList(), [
-          'mid@example.org',
-          'alpha@example.org',
-          'zulu@example.org',
-        ]);
-      },
-    );
+          animateCodeChange: false,
+        ),
+        biometricEnabled: true,
+      );
 
-    test(
-      'formatDiagnosticInfo includes non-sensitive environment metadata and zero secrets',
-      () {
-        final report = formatDiagnosticInfo(
-          diagnostics: const DeviceDiagnostics(
-            androidSdkInt: 35,
-            primaryAbi: 'armeabi-v7a',
-          ),
-          prefs: const AppPreferences(
-            themePreference: AppThemePreference.amoled,
-            autoLockOption: AutoLockOption.thirtySeconds,
-            privacyMaskByDefault: true,
-            searchBarPosition: SearchBarPosition.bottom,
-            digitStyle: OtpDigitStyle.continuous,
-            sortOrder: AccountSortOrder.accountAsc,
-            animateCodeChange: false,
-          ),
-          biometricEnabled: true,
-        );
-
-        expect(report, contains('App Version: 1.0.0+1'));
-        expect(report, contains('Android SDK: API 35'));
-        expect(report, contains('Primary ABI: armeabi-v7a'));
-        expect(report, contains('Theme: amoled'));
-        expect(report, contains('Auto-Lock: thirtySeconds'));
-        expect(report, contains('Biometric Unlock: enabled'));
-        expect(report, contains('Hide Codes: true'));
-        expect(report, contains('Search Bar Position: bottom'));
-        expect(report, contains('Digit Style: continuous'));
-        expect(report, contains('Sort Order: accountAsc'));
-        expect(report, contains('Animate Code Change: false'));
-      },
-    );
+      expect(report, contains('App Version: 1.0.0+1'));
+      expect(report, contains('Android SDK: API 35'));
+      expect(report, contains('Primary ABI: armeabi-v7a'));
+      expect(report, contains('Theme: amoled'));
+      expect(report, contains('Auto-Lock: thirtySeconds'));
+      expect(report, contains('Biometric Unlock: enabled'));
+      expect(report, contains('Hide Codes: true'));
+      expect(report, contains('Search Bar Position: bottom'));
+      expect(report, contains('Digit Style: continuous'));
+      expect(report, contains('Sort Order: accountAsc'));
+      expect(report, contains('Animate Code Change: false'));
+    });
   });
 }
