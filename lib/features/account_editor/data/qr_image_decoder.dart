@@ -16,12 +16,16 @@ final class ZxingQrImageDecoder implements QrImageDecoder {
 
   @override
   Future<String?> decodeQrFromImageBytes(Uint8List imageBytes) async {
-    final barcode = await _reader.read(imageBytes);
-    final text = barcode?.text;
-    if (text == null || text.isEmpty) {
+    try {
+      final barcode = await _reader.read(imageBytes);
+      final text = barcode?.text;
+      if (text == null || text.isEmpty) {
+        return null;
+      }
+      return text;
+    } catch (_) {
       return null;
     }
-    return text;
   }
 }
 

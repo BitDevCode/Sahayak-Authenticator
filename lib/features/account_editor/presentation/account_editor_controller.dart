@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/data/qr_image_decoder.dart';
 import 'package:sahayak/features/vault_home/presentation/vault_home_controller.dart';
@@ -91,16 +92,29 @@ final class AccountEditorController extends Notifier<AccountEditorState> {
         failure: failure,
       );
       return null;
+    } catch (_) {
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        isSubmitting: false,
+        clearScannedPreview: true,
+        failure: const UnexpectedVaultFailure(),
+      );
+      return null;
     }
   }
 
   /// Opens the zero-permission Android System Photo Picker and decodes a QR image.
   Future<String?> pickAndDecodeQrImage() async {
     state = state.copyWith(isSubmitting: true, clearFailure: true);
+    Uint8List? bytes;
     try {
-      final bytes = await ref
-          .read(androidSecurityChannelProvider)
-          .pickQrImageViaPhotoPicker();
+      bytes = await ref
+          .read(externalPickerInFlightProvider.notifier)
+          .runGuarded(
+            () => ref
+                .read(androidSecurityChannelProvider)
+                .pickQrImageViaPhotoPicker(),
+          );
       if (!ref.mounted) return null;
       if (bytes == null) {
         state = state.copyWith(isSubmitting: false);
@@ -133,6 +147,17 @@ final class AccountEditorController extends Notifier<AccountEditorState> {
       if (!ref.mounted) return null;
       state = state.copyWith(isSubmitting: false, failure: failure);
       return null;
+    } catch (_) {
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        isSubmitting: false,
+        failure: const UnexpectedVaultFailure(),
+      );
+      return null;
+    } finally {
+      if (bytes != null) {
+        bytes.fillRange(0, bytes.length, 0);
+      }
     }
   }
 
@@ -156,6 +181,13 @@ final class AccountEditorController extends Notifier<AccountEditorState> {
     } on AppFailure catch (failure) {
       if (!ref.mounted) return null;
       state = state.copyWith(isSubmitting: false, failure: failure);
+      return null;
+    } catch (_) {
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        isSubmitting: false,
+        failure: const UnexpectedVaultFailure(),
+      );
       return null;
     }
   }
@@ -181,6 +213,13 @@ final class AccountEditorController extends Notifier<AccountEditorState> {
       if (!ref.mounted) return null;
       state = state.copyWith(isSubmitting: false, failure: failure);
       return null;
+    } catch (_) {
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        isSubmitting: false,
+        failure: const UnexpectedVaultFailure(),
+      );
+      return null;
     }
   }
 
@@ -204,6 +243,13 @@ final class AccountEditorController extends Notifier<AccountEditorState> {
     } on AppFailure catch (failure) {
       if (!ref.mounted) return null;
       state = state.copyWith(isSubmitting: false, failure: failure);
+      return null;
+    } catch (_) {
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        isSubmitting: false,
+        failure: const UnexpectedVaultFailure(),
+      );
       return null;
     }
   }

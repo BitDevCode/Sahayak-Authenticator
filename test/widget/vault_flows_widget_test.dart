@@ -1,4 +1,5 @@
-// ignore: deprecated_member_use
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/data/qr_image_decoder.dart';
 import 'package:sahayak/features/account_editor/presentation/widgets/qr_camera_scanner_view.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
+import 'package:sahayak/features/settings_backup/presentation/app_preferences_controller.dart';
 import 'package:sahayak/features/vault_home/presentation/widgets/countdown_ring.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,6 +43,7 @@ void main() {
     WidgetTester tester, {
     required FakeVaultBridgeClient bridge,
     required FakeAndroidSecurityChannel security,
+    FakeQrImageDecoder? qrDecoder,
     double textScale = 1.0,
     Map<String, Object> initialPrefs = const {},
     int Function()? clock,
@@ -53,6 +56,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        key: UniqueKey(),
         retry: (_, _) => null,
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -64,7 +68,9 @@ void main() {
           ),
           vaultBridgeClientProvider.overrideWithValue(bridge),
           androidSecurityChannelProvider.overrideWithValue(security),
-          qrImageDecoderProvider.overrideWithValue(FakeQrImageDecoder()),
+          qrImageDecoderProvider.overrideWithValue(
+            qrDecoder ?? FakeQrImageDecoder(),
+          ),
           qrScannerViewBuilderProvider.overrideWithValue(_fakeQrScannerView),
           unixClockProvider.overrideWithValue(clock ?? () => 1765000000),
         ],
@@ -415,11 +421,12 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
 
-      // 2. Tap manual Lock button in AppBar -> routes immediately to LockScreen.
+      // 2. Tap manual Lock button in AppBar -> routes immediately to LockScreen and clears clipboard.
       await tester.tap(find.byKey(const Key('home_lock_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
       expect(find.text('Unlock your vault first.'), findsNothing);
+      expect(security.clearClipboardCallCount, 1);
 
       // 3. Re-unlock with master password -> zero "Unlock your vault first." errors.
       await tester.enterText(
@@ -476,7 +483,8 @@ void main() {
           .data!;
       expect(rolledOverCode, isNot(initialCode));
 
-      // 6. Backgrounding via resumed -> inactive -> hidden -> paused auto-locks immediately.
+      // 6. Backgrounding via resumed -> inactive -> hidden -> paused auto-locks immediately
+      // without clobbering the user's 30-second copied OTP clipboard window.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
       expect(bridge.isUnlocked, isTrue);
@@ -488,6 +496,7 @@ void main() {
       // Rust vault memory is zeroized immediately while backgrounded.
       expect(bridge.isUnlocked, isFalse);
       expect(bridge.lockCallCount, 2);
+      expect(security.clearClipboardCallCount, 1);
 
       // Returning to foreground re-enables Flutter frame scheduling and renders /lock.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -787,7 +796,7 @@ void main() {
   );
 
   testWidgets(
-    'Auto-lock timeout of 30 seconds keeps vault unlocked under 30s and locks after 30s elapsed',
+    'Auto-lock timeout of 30 seconds uses monotonic elapsedRealtime and resists wall-clock rollback',
     (tester) async {
       var nowUnixS = 1765000000;
       final bridge = FakeVaultBridgeClient(
@@ -821,7 +830,7 @@ void main() {
 
       expect(find.text('GitHub'), findsOneWidget);
 
-      // Background for 10 seconds (< 30s timeout): vault remains unlocked on resume.
+      // Background for 10 monotonic seconds (< 30s timeout): vault remains unlocked on resume.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -829,6 +838,7 @@ void main() {
       await tester.pump();
       expect(bridge.isUnlocked, isTrue);
 
+      security.elapsedRealtimeMs += 10000;
       nowUnixS += 10;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -837,19 +847,242 @@ void main() {
       expect(bridge.isUnlocked, isTrue);
       expect(find.text('GitHub'), findsOneWidget);
 
-      // Background for 35 seconds (>= 30s timeout): vault locks cleanly to /lock.
+      // Background for 35 monotonic seconds while rolling wall clock backwards by 10 minutes:
+      // monotonic elapsedRealtime still triggers auto-lock on resume without clearing clipboard.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
 
-      nowUnixS += 35;
+      security.elapsedRealtimeMs += 35000;
+      nowUnixS -= 600;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(bridge.isUnlocked, isFalse);
+      expect(security.clearClipboardCallCount, 0);
       expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Unrelated preference toggle does not reset the foreground inactivity timer',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-1',
+            issuer: 'GitHub',
+            accountName: 'bitdevcode@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+
+      await pumpApp(
+        tester,
+        bridge: bridge,
+        security: security,
+        initialPrefs: const {'sahayak_pref_auto_lock_option': 'thirtySeconds'},
+      );
+
+      expect(find.text('GitHub'), findsOneWidget);
+
+      // Advance 20 seconds (< 30s inactivity timeout): still unlocked.
+      await tester.pump(const Duration(seconds: 20));
+      expect(bridge.isUnlocked, isTrue);
+
+      // Toggle an unrelated preference (animateCodeChange); must NOT reset the 30s timer.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SahayakApp)),
+      );
+      await container
+          .read(appPreferencesProvider.notifier)
+          .setAnimateCodeChange(enabled: false);
+      await tester.pump();
+
+      // Advance 11 more seconds (31s total since start, only 11s since toggle): must lock.
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+      expect(bridge.isUnlocked, isFalse);
+      expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Photo Picker stays unlocked under immediate auto-lock when returning within 2 minutes and zeroes QR buffer',
+    (tester) async {
+      final qrBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D]);
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final security = FakeAndroidSecurityChannel();
+      final decoder = FakeQrImageDecoder(
+        decodedText: 'otpauth://totp/GitHub:bitdevcode?secret=JBSWY3DPEHPK3PXP',
+      );
+
+      security.onPickQrImage = () async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        security.elapsedRealtimeMs += 4000;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        return qrBytes;
+      };
+
+      await pumpApp(
+        tester,
+        bridge: bridge,
+        security: security,
+        qrDecoder: decoder,
+      );
+
+      await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('scanner_qr_image_button')));
+      await tester.pumpAndSettle();
+
+      expect(bridge.isUnlocked, isTrue);
+      expect(find.byKey(const Key('lock_password_field')), findsNothing);
+      expect(
+        find.byKey(const Key('editor_confirm_scanned_button')),
+        findsOneWidget,
+      );
+      expect(qrBytes.every((b) => b == 0), isTrue);
+    },
+  );
+
+  testWidgets(
+    'SAF backup import stays unlocked under immediate auto-lock within 2 minutes and locks if abandoned past 2 minutes',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final security = FakeAndroidSecurityChannel();
+
+      security.onImportBackupViaSaf = () async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        security.elapsedRealtimeMs += 5000;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        return Uint8List.fromList([1, 2, 3, 4]);
+      };
+
+      await pumpApp(tester, bridge: bridge, security: security);
+
+      await tester.tap(find.byKey(const Key('nav_settings_destination')));
+      await tester.pumpAndSettle();
+
+      final importTile = find.byKey(const Key('settings_import_backup_tile'));
+      await tester.ensureVisible(importTile);
+      await tester.pumpAndSettle();
+      await tester.tap(importTile);
+      await tester.pumpAndSettle();
+
+      // Vault stayed unlocked and rendered the backup password dialog.
+      expect(bridge.isUnlocked, isTrue);
+      expect(
+        find.byKey(const Key('restore_backup_password_field')),
+        findsOneWidget,
+      );
+
+      // Dismiss the dialog and simulate an abandoned SAF picker (> 2 minutes elapsed).
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      security.onImportBackupViaSaf = () async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        security.elapsedRealtimeMs += 130000;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        return null;
+      };
+
+      await tester.ensureVisible(importTile);
+      await tester.pumpAndSettle();
+      await tester.tap(importTile);
+      await tester.pumpAndSettle();
+
+      expect(bridge.isUnlocked, isFalse);
+      expect(find.byKey(const Key('lock_password_field')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Secret inputs disable IME personalized learning, autocorrect, and suggestions',
+    (tester) async {
+      void expectHardenedSecretField(Key fieldKey) {
+        final editable = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(fieldKey),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editable.enableIMEPersonalizedLearning, isFalse);
+        expect(editable.autocorrect, isFalse);
+        expect(editable.enableSuggestions, isFalse);
+      }
+
+      // 1. Vault Setup master & confirm password fields.
+      final setupBridge = FakeVaultBridgeClient();
+      final setupSecurity = FakeAndroidSecurityChannel();
+      await pumpApp(tester, bridge: setupBridge, security: setupSecurity);
+      expectHardenedSecretField(const Key('setup_master_password_field'));
+      expectHardenedSecretField(const Key('setup_confirm_password_field'));
+
+      // 2. Lock Screen password field.
+      final lockBridge = FakeVaultBridgeClient(exists: true);
+      final lockSecurity = FakeAndroidSecurityChannel();
+      await pumpApp(tester, bridge: lockBridge, security: lockSecurity);
+      expectHardenedSecretField(const Key('lock_password_field'));
+
+      // 3. Manual account Base32 secret field.
+      final editorBridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final editorSecurity = FakeAndroidSecurityChannel();
+      await pumpApp(tester, bridge: editorBridge, security: editorSecurity);
+      await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
+      await tester.pumpAndSettle();
+      expectHardenedSecretField(const Key('editor_secret_field'));
     },
   );
 }

@@ -37,6 +37,8 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
   int listAccountsCallCount = 0;
   int computeLiveOtpsCallCount = 0;
   final List<String> callLog = <String>[];
+  List<String>? sharedOrderLog;
+  AppFailure? nextDisableBiometricSlotFailure;
   RestorePreview nextRestorePreview = const RestorePreview(
     incomingTotal: 1,
     newAccounts: 1,
@@ -432,6 +434,12 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
   }) async {
     disableBiometricSlotCallCount += 1;
     callLog.add('disableBiometricSlot');
+    sharedOrderLog?.add('disableBiometricSlot');
+    final failure = nextDisableBiometricSlotFailure;
+    if (failure != null) {
+      nextDisableBiometricSlotFailure = null;
+      throw failure;
+    }
     biometricSlotPresent = false;
   }
 }
@@ -465,6 +473,10 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   bool nextShareTextResult = true;
   Uint8List? nextSafImportBytes;
   Uint8List? nextQrImageBytes;
+  Future<Uint8List?> Function()? onImportBackupViaSaf;
+  Future<Uint8List?> Function()? onPickQrImage;
+  int elapsedRealtimeMs = 1000;
+  int Function()? elapsedRealtimeMsClock;
 
   String? lastCopiedCode;
   String? lastCopiedPlainText;
@@ -475,11 +487,8 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   int clearClipboardCallCount = 0;
   final List<String> callLog = <String>[];
   final List<String> cleanedAliases = <String>[];
-
-  @override
-  Future<void> setFlagSecure({required bool enabled}) async {
-    callLog.add('setFlagSecure:$enabled');
-  }
+  List<String>? sharedOrderLog;
+  String? _capturedStaleAlias;
 
   @override
   Future<void> copySensitiveOtp({
@@ -528,18 +537,37 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   @override
   Future<bool> deleteBiometricKey({required String vaultPath}) async {
     callLog.add('deleteBiometricKey');
+    sharedOrderLog?.add('deleteBiometricKey');
     activeAlias = null;
     return true;
   }
 
   @override
-  Future<String?> readActiveBiometricAlias({required String vaultPath}) async =>
-      activeAlias;
+  Future<bool> captureActiveBiometricAliasForCleanup({
+    required String vaultPath,
+  }) async {
+    callLog.add('captureActiveBiometricAliasForCleanup');
+    sharedOrderLog?.add('captureActiveBiometricAliasForCleanup');
+    _capturedStaleAlias = activeAlias;
+    return _capturedStaleAlias != null;
+  }
 
   @override
-  Future<void> cleanupStaleBiometricAlias({required String keyAlias}) async {
-    cleanedAliases.add(keyAlias);
-    callLog.add('cleanupStaleBiometricAlias:$keyAlias');
+  Future<bool> commitStaleBiometricCleanup({
+    required bool deleteCaptured,
+  }) async {
+    callLog.add('commitStaleBiometricCleanup:$deleteCaptured');
+    sharedOrderLog?.add('commitStaleBiometricCleanup:$deleteCaptured');
+    final alias = _capturedStaleAlias;
+    _capturedStaleAlias = null;
+    if (deleteCaptured && alias != null) {
+      cleanedAliases.add(alias);
+      if (activeAlias == alias) {
+        activeAlias = null;
+      }
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -553,10 +581,20 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   }
 
   @override
-  Future<Uint8List?> importBackupViaSaf() async => nextSafImportBytes;
+  Future<Uint8List?> importBackupViaSaf() async {
+    if (onImportBackupViaSaf != null) {
+      return onImportBackupViaSaf!();
+    }
+    return nextSafImportBytes;
+  }
 
   @override
-  Future<Uint8List?> pickQrImageViaPhotoPicker() async => nextQrImageBytes;
+  Future<Uint8List?> pickQrImageViaPhotoPicker() async {
+    if (onPickQrImage != null) {
+      return onPickQrImage!();
+    }
+    return nextQrImageBytes;
+  }
 
   @override
   Future<CameraPermissionStatus> requestCameraPermission() async {
@@ -589,6 +627,10 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   }
 
   @override
+  Future<int> getElapsedRealtimeMs() async =>
+      elapsedRealtimeMsClock?.call() ?? elapsedRealtimeMs;
+
+  @override
   Future<void> copyPlainText({required String text}) async {
     lastCopiedPlainText = text;
     callLog.add('copyPlainText');
@@ -596,11 +638,17 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
 }
 
 final class FakeQrImageDecoder implements QrImageDecoder {
-  FakeQrImageDecoder({this.decodedText});
+  FakeQrImageDecoder({this.decodedText, this.errorToThrow});
 
   String? decodedText;
+  Object? errorToThrow;
 
   @override
-  Future<String?> decodeQrFromImageBytes(Uint8List imageBytes) async =>
-      decodedText;
+  Future<String?> decodeQrFromImageBytes(Uint8List imageBytes) async {
+    final err = errorToThrow;
+    if (err != null) {
+      throw err;
+    }
+    return decodedText;
+  }
 }

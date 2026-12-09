@@ -513,7 +513,7 @@ class KeystoreBiometricManager(
      * Captures the active biometric key alias before a `Replace` backup restore so stale Keystore
      * keys can be deleted cleanly after the replacement succeeds.
      */
-    fun readActiveBiometricAlias(vaultPath: String): String? =
+    internal fun readActiveBiometricAlias(vaultPath: String): String? =
         readBiometricSlotHeaderSafely(vaultPath)?.keyAlias
 
     /**
@@ -552,7 +552,7 @@ class KeystoreBiometricManager(
      * Strictly restricted to biometric key aliases (`KEY_ALIAS_PREFIX`) so backoff MAC and
      * vault sentinel keys in Android Keystore can never be deleted via this method.
      */
-    fun cleanupStaleAlias(keyAlias: String): Boolean {
+    internal fun cleanupStaleAlias(keyAlias: String): Boolean {
         if (!keyAlias.startsWith(KEY_ALIAS_PREFIX)) {
             return false
         }

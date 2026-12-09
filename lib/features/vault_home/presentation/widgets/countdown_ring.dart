@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:sahayak/l10n/generated/app_localizations.dart';
 

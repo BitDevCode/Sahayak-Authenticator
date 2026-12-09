@@ -254,6 +254,26 @@ void main() {
     );
 
     test(
+      'lockAndPurgeUnlockedProviders preserves clipboard when clearClipboard is false (background auto-lock)',
+      () async {
+        final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+        final security = FakeAndroidSecurityChannel();
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+        );
+        addTearDown(container.dispose);
+
+        await container.read(vaultSessionProvider.future);
+        await lockAndPurgeUnlockedProviders(container, clearClipboard: false);
+
+        expect(bridge.lockCallCount, 1);
+        expect(security.clearClipboardCallCount, 0);
+        expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+      },
+    );
+
+    test(
       'Unlock -> Lock -> Re-unlock -> TOTP rollover succeeds with zero VaultLockedFailure and zero intermediate FFI calls',
       () async {
         // 1765000018 % 30 == 28 -> 2 seconds remaining before step rollover at 1765000020.
@@ -351,14 +371,16 @@ void main() {
 
   group('SettingsBackupController & AccountEditorController', () {
     test(
-      'disabling biometrics deletes Keystore key before calling Rust disableBiometricSlot',
+      'disabling biometrics captures alias natively, commits Rust disable first, then deletes stale Keystore key',
       () async {
+        final orderLog = <String>[];
         final bridge = FakeVaultBridgeClient(
           exists: true,
           isUnlocked: true,
           biometricSlotPresent: true,
-        );
-        final security = FakeAndroidSecurityChannel();
+        )..sharedOrderLog = orderLog;
+        final security = FakeAndroidSecurityChannel()
+          ..sharedOrderLog = orderLog;
         final container = await createContainer(
           bridge: bridge,
           security: security,
@@ -376,10 +398,61 @@ void main() {
             );
 
         expect(failure, isNull);
-        expect(security.callLog, contains('deleteBiometricKey'));
+        expect(orderLog, [
+          'captureActiveBiometricAliasForCleanup',
+          'disableBiometricSlot',
+          'commitStaleBiometricCleanup:true',
+        ]);
+        expect(security.callLog, isNot(contains('deleteBiometricKey')));
+        expect(security.cleanedAliases, contains('sahayak_bio_v1_active'));
+        expect(security.activeAlias, isNull);
         expect(bridge.disableBiometricSlotCallCount, 1);
         expect(
           container.read(vaultSessionProvider).value?.biometricSlotPresent,
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'disabling biometrics preserves Keystore key when Rust disableBiometricSlot fails',
+      () async {
+        final orderLog = <String>[];
+        final bridge = FakeVaultBridgeClient(
+          exists: true,
+          isUnlocked: true,
+          biometricSlotPresent: true,
+        )
+          ..sharedOrderLog = orderLog
+          ..nextDisableBiometricSlotFailure = const VaultLockedFailure();
+        final security = FakeAndroidSecurityChannel()
+          ..sharedOrderLog = orderLog;
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+        );
+        addTearDown(container.dispose);
+
+        await container.read(vaultSessionProvider.future);
+        final failure = await container
+            .read(settingsBackupControllerProvider.notifier)
+            .setBiometricsEnabled(
+              enabled: false,
+              promptTitle: 'Bio',
+              promptSubtitle: 'Sub',
+              negativeButtonText: 'Cancel',
+            );
+
+        expect(failure, isA<VaultLockedFailure>());
+        expect(orderLog, [
+          'captureActiveBiometricAliasForCleanup',
+          'disableBiometricSlot',
+          'commitStaleBiometricCleanup:false',
+        ]);
+        expect(security.cleanedAliases, isEmpty);
+        expect(security.activeAlias, 'sahayak_bio_v1_active');
+        expect(
+          container.read(settingsBackupControllerProvider).isBusy,
           isFalse,
         );
       },
@@ -429,7 +502,7 @@ void main() {
         expect(mergeErr, isNull);
         expect(mergedStatus?.accountCount, 1);
 
-        // Replace restore cleans up the stale biometric alias from the replaced vault.
+        // Replace restore cleans up the stale biometric alias natively after Rust commits.
         final (replacedStatus, replaceErr) = await settingsNotifier
             .executeRestore(
               backupBytes: Uint8List.fromList([1, 2, 3]),
@@ -440,16 +513,24 @@ void main() {
             );
         expect(replaceErr, isNull);
         expect(replacedStatus?.accountCount, 1);
+        expect(
+          security.callLog,
+          containsAllInOrder([
+            'captureActiveBiometricAliasForCleanup',
+            'commitStaleBiometricCleanup:true',
+          ]),
+        );
         expect(security.cleanedAliases, contains('sahayak_bio_v1_old_vault'));
       },
     );
 
     test(
-      'AccountEditorController validates Base32 live and decodes QR image via Photo Picker',
+      'AccountEditorController validates Base32 live, decodes QR image, and zeroes image bytes',
       () async {
+        final qrBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D]);
         final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
         final security = FakeAndroidSecurityChannel()
-          ..nextQrImageBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+          ..nextQrImageBytes = qrBytes;
         final decoder = FakeQrImageDecoder(
           decodedText:
               'otpauth://totp/GitHub:bitdevcode?secret=JBSWY3DPEHPK3PXP',
@@ -470,6 +551,7 @@ void main() {
 
         final uri = await editor.pickAndDecodeQrImage();
         expect(uri, isNotNull);
+        expect(qrBytes.every((b) => b == 0), isTrue);
         expect(
           container
               .read(accountEditorControllerProvider)
@@ -483,11 +565,51 @@ void main() {
         expect(bridge.accounts.length, 1);
       },
     );
+
+    test(
+      'AccountEditorController zeroes QR bytes on decode failure and recovers cleanly from throwing decoder',
+      () async {
+        final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+        final failBytes = Uint8List.fromList([0xAA, 0xBB, 0xCC, 0xDD]);
+        final security = FakeAndroidSecurityChannel()
+          ..nextQrImageBytes = failBytes;
+        final decoder = FakeQrImageDecoder();
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+          qrDecoder: decoder,
+        );
+        addTearDown(container.dispose);
+
+        await container.read(vaultSessionProvider.future);
+        final editor = container.read(accountEditorControllerProvider.notifier);
+
+        // Null decode result still scrubs image buffer and resets submitting state.
+        final nullUri = await editor.pickAndDecodeQrImage();
+        expect(nullUri, isNull);
+        expect(failBytes.every((b) => b == 0), isTrue);
+        final afterNull = container.read(accountEditorControllerProvider);
+        expect(afterNull.isSubmitting, isFalse);
+        expect(afterNull.failure, isA<InvalidOtpUriFailure>());
+
+        // Unexpected non-AppFailure exception from decoder is caught cleanly and scrubs buffer.
+        final throwBytes = Uint8List.fromList([0x11, 0x22, 0x33, 0x44]);
+        security.nextQrImageBytes = throwBytes;
+        decoder.errorToThrow = StateError('corrupt image buffer');
+
+        final errorUri = await editor.pickAndDecodeQrImage();
+        expect(errorUri, isNull);
+        expect(throwBytes.every((b) => b == 0), isTrue);
+        final afterThrow = container.read(accountEditorControllerProvider);
+        expect(afterThrow.isSubmitting, isFalse);
+        expect(afterThrow.failure, isA<UnexpectedVaultFailure>());
+      },
+    );
   });
 
-  group('Pass B preferences, formatting, sorting & diagnostics', () {
+  group('App preferences, formatting, sorting & diagnostics', () {
     test(
-      'AppPreferencesNotifier persists all Pass B settings across container reloads',
+      'AppPreferencesNotifier persists all settings across container reloads',
       () async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();

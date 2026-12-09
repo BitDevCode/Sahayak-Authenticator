@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
 import 'package:sahayak/core/platform/android_security_channel.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
@@ -82,12 +83,29 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
           return failure;
         }
       } else {
-        await security.deleteBiometricKey(vaultPath: paths.vaultFilePath);
-        if (!ref.mounted) return null;
-        await bridge.disableBiometricSlot(
+        final captured = await security.captureActiveBiometricAliasForCleanup(
           vaultPath: paths.vaultFilePath,
-          nowUnixS: clock(),
         );
+        if (!ref.mounted) {
+          if (captured) {
+            await security.commitStaleBiometricCleanup(deleteCaptured: false);
+          }
+          return null;
+        }
+        try {
+          await bridge.disableBiometricSlot(
+            vaultPath: paths.vaultFilePath,
+            nowUnixS: clock(),
+          );
+        } catch (_) {
+          if (captured) {
+            await security.commitStaleBiometricCleanup(deleteCaptured: false);
+          }
+          rethrow;
+        }
+        if (captured) {
+          await security.commitStaleBiometricCleanup(deleteCaptured: true);
+        }
         if (!ref.mounted) return null;
       }
 
@@ -96,6 +114,11 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
       state = state.copyWith(isBusy: false, clearFailure: true);
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
+      state = state.copyWith(isBusy: false, lastFailure: failure);
+      return failure;
+    } catch (_) {
+      const failure = UnexpectedVaultFailure();
       if (!ref.mounted) return failure;
       state = state.copyWith(isBusy: false, lastFailure: failure);
       return failure;
@@ -109,6 +132,7 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
     state = state.copyWith(isBusy: true, clearFailure: true);
     final paths = ref.read(vaultPathsProvider);
     final bridge = ref.read(vaultBridgeClientProvider);
+    final security = ref.read(androidSecurityChannelProvider);
     final clock = ref.read(unixClockProvider);
 
     try {
@@ -130,8 +154,14 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
           (failure is AuthenticationFailedFailure &&
               failure.lockoutRemainingSeconds > 0)) {
         ref.invalidate(vaultHomeControllerProvider);
+        await security.clearSensitiveClipboard();
         await ref.read(vaultSessionProvider.notifier).refreshStatus();
       }
+      if (!ref.mounted) return failure;
+      state = state.copyWith(isBusy: false, lastFailure: failure);
+      return failure;
+    } catch (_) {
+      const failure = UnexpectedVaultFailure();
       if (!ref.mounted) return failure;
       state = state.copyWith(isBusy: false, lastFailure: failure);
       return failure;
@@ -159,10 +189,14 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
       final fileName = buildDefaultBackupFileName(
         DateTime.fromMillisecondsSinceEpoch(nowS * 1000),
       );
-      final saved = await security.exportBackupViaSaf(
-        bytes: bytes,
-        suggestedFileName: fileName,
-      );
+      final saved = await ref
+          .read(externalPickerInFlightProvider.notifier)
+          .runGuarded(
+            () => security.exportBackupViaSaf(
+              bytes: bytes,
+              suggestedFileName: fileName,
+            ),
+          );
       if (!ref.mounted) return (saved, null);
       state = state.copyWith(isBusy: false, clearFailure: true);
       return (saved, null);
@@ -172,16 +206,25 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
           (failure is AuthenticationFailedFailure &&
               failure.lockoutRemainingSeconds > 0)) {
         ref.invalidate(vaultHomeControllerProvider);
+        await security.clearSensitiveClipboard();
         await ref.read(vaultSessionProvider.notifier).refreshStatus();
       }
+      if (!ref.mounted) return (false, failure);
+      state = state.copyWith(isBusy: false, lastFailure: failure);
+      return (false, failure);
+    } catch (_) {
+      const failure = UnexpectedVaultFailure();
       if (!ref.mounted) return (false, failure);
       state = state.copyWith(isBusy: false, lastFailure: failure);
       return (false, failure);
     }
   }
 
-  Future<Uint8List?> pickBackupBytesViaSaf() =>
-      ref.read(androidSecurityChannelProvider).importBackupViaSaf();
+  Future<Uint8List?> pickBackupBytesViaSaf() => ref
+      .read(externalPickerInFlightProvider.notifier)
+      .runGuarded(
+        () => ref.read(androidSecurityChannelProvider).importBackupViaSaf(),
+      );
 
   Future<(RestorePreview? preview, AppFailure? failure)> inspectBackup({
     required Uint8List backupBytes,
@@ -203,6 +246,11 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
       if (!ref.mounted) return (null, failure);
       state = state.copyWith(isBusy: false, lastFailure: failure);
       return (null, failure);
+    } catch (_) {
+      const failure = UnexpectedVaultFailure();
+      if (!ref.mounted) return (null, failure);
+      state = state.copyWith(isBusy: false, lastFailure: failure);
+      return (null, failure);
     }
   }
 
@@ -220,30 +268,43 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
     final clock = ref.read(unixClockProvider);
 
     try {
-      String? staleAlias;
+      var capturedStaleAlias = false;
       if (mode == VaultRestoreMode.replace) {
-        staleAlias = await security.readActiveBiometricAlias(
+        capturedStaleAlias = await security
+            .captureActiveBiometricAliasForCleanup(
+              vaultPath: paths.vaultFilePath,
+            );
+        if (!ref.mounted) {
+          if (capturedStaleAlias) {
+            await security.commitStaleBiometricCleanup(deleteCaptured: false);
+          }
+          return (null, null);
+        }
+      }
+
+      final VaultStatus status;
+      try {
+        status = await bridge.executeBackupRestore(
           vaultPath: paths.vaultFilePath,
+          backoffPath: paths.backoffStatePath,
+          backupBytes: backupBytes,
+          backupPassword: backupPassword,
+          mode: mode,
+          confirmReplace: confirmReplace,
+          conflictResolutions: conflictResolutions,
+          nowUnixS: clock(),
         );
-        if (!ref.mounted) return (null, null);
+      } catch (_) {
+        if (capturedStaleAlias) {
+          await security.commitStaleBiometricCleanup(deleteCaptured: false);
+        }
+        rethrow;
       }
 
-      final status = await bridge.executeBackupRestore(
-        vaultPath: paths.vaultFilePath,
-        backoffPath: paths.backoffStatePath,
-        backupBytes: backupBytes,
-        backupPassword: backupPassword,
-        mode: mode,
-        confirmReplace: confirmReplace,
-        conflictResolutions: conflictResolutions,
-        nowUnixS: clock(),
-      );
+      if (capturedStaleAlias) {
+        await security.commitStaleBiometricCleanup(deleteCaptured: true);
+      }
       if (!ref.mounted) return (status, null);
-
-      if (mode == VaultRestoreMode.replace && staleAlias != null) {
-        await security.cleanupStaleBiometricAlias(keyAlias: staleAlias);
-        if (!ref.mounted) return (status, null);
-      }
 
       ref.read(vaultSessionProvider.notifier).applyUpdatedStatus(status);
       await ref.read(vaultHomeControllerProvider.notifier).refreshAccounts();
@@ -251,6 +312,11 @@ final class SettingsBackupController extends Notifier<SettingsBackupState> {
       state = state.copyWith(isBusy: false, clearFailure: true);
       return (status, null);
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return (null, failure);
+      state = state.copyWith(isBusy: false, lastFailure: failure);
+      return (null, failure);
+    } catch (_) {
+      const failure = UnexpectedVaultFailure();
       if (!ref.mounted) return (null, failure);
       state = state.copyWith(isBusy: false, lastFailure: failure);
       return (null, failure);

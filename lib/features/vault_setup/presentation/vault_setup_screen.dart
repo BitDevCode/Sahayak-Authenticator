@@ -1,8 +1,8 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
+import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
 import 'package:sahayak/features/vault_setup/domain/password_strength.dart';
@@ -58,8 +58,10 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
     final l10n = AppLocalizations.of(context);
     try {
       final bytes = await ref
-          .read(androidSecurityChannelProvider)
-          .importBackupViaSaf();
+          .read(externalPickerInFlightProvider.notifier)
+          .runGuarded(
+            () => ref.read(androidSecurityChannelProvider).importBackupViaSaf(),
+          );
       if (!mounted || bytes == null) return;
 
       final password = await _promptBackupPassword(context, l10n);
@@ -78,6 +80,9 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
     } on AppFailure catch (failure) {
       if (!mounted) return;
       setState(() => _inlineFailure = failure);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _inlineFailure = const UnexpectedVaultFailure());
     }
   }
 
@@ -95,6 +100,9 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
           controller: controller,
           obscureText: true,
           autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
           decoration: InputDecoration(
             labelText: l10n.settingsImportPasswordLabel,
           ),
@@ -215,6 +223,9 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
                       controller: _passwordController,
                       obscureText: _obscurePassword,
                       enabled: !isBusy,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      enableIMEPersonalizedLearning: false,
                       textInputAction: TextInputAction.next,
                       onChanged: (value) {
                         setState(() {
@@ -283,6 +294,9 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
                       controller: _confirmController,
                       obscureText: _obscureConfirm,
                       enabled: !isBusy,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      enableIMEPersonalizedLearning: false,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submitCreateVault(),
                       decoration: InputDecoration(

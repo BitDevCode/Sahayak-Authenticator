@@ -1,6 +1,5 @@
 import 'dart:async';
 
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -685,6 +684,9 @@ class SettingsBackupScreen extends ConsumerWidget {
               controller: controller,
               obscureText: true,
               autofocus: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
               decoration: InputDecoration(labelText: l10n.lockPasswordLabel),
             ),
           ],
@@ -749,6 +751,9 @@ class SettingsBackupScreen extends ConsumerWidget {
                 TextFormField(
                   controller: currentCtrl,
                   obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enableIMEPersonalizedLearning: false,
                   decoration: InputDecoration(
                     labelText: l10n.settingsCurrentPasswordLabel,
                   ),
@@ -760,6 +765,9 @@ class SettingsBackupScreen extends ConsumerWidget {
                 TextFormField(
                   controller: newCtrl,
                   obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enableIMEPersonalizedLearning: false,
                   decoration: InputDecoration(
                     labelText: l10n.settingsNewPasswordLabel,
                   ),
@@ -778,6 +786,9 @@ class SettingsBackupScreen extends ConsumerWidget {
                 TextFormField(
                   controller: confirmCtrl,
                   obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enableIMEPersonalizedLearning: false,
                   decoration: InputDecoration(
                     labelText: l10n.settingsConfirmNewPasswordLabel,
                   ),

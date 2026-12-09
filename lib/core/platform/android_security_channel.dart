@@ -42,8 +42,6 @@ final class DeviceDiagnostics {
 /// Typed platform channel contract mirroring Android `MainActivity`'s
 /// `io.github.bitdevcode.sahayak/platform_security` MethodChannel.
 abstract interface class AndroidSecurityChannel {
-  Future<void> setFlagSecure({required bool enabled});
-
   Future<void> copySensitiveOtp({
     required String code,
     required String label,
@@ -72,9 +70,11 @@ abstract interface class AndroidSecurityChannel {
 
   Future<bool> deleteBiometricKey({required String vaultPath});
 
-  Future<String?> readActiveBiometricAlias({required String vaultPath});
+  Future<bool> captureActiveBiometricAliasForCleanup({
+    required String vaultPath,
+  });
 
-  Future<void> cleanupStaleBiometricAlias({required String keyAlias});
+  Future<bool> commitStaleBiometricCleanup({required bool deleteCaptured});
 
   Future<bool> exportBackupViaSaf({
     required Uint8List bytes,
@@ -93,6 +93,8 @@ abstract interface class AndroidSecurityChannel {
 
   Future<DeviceDiagnostics> getDeviceDiagnostics();
 
+  Future<int> getElapsedRealtimeMs();
+
   Future<void> copyPlainText({required String text});
 }
 
@@ -104,15 +106,7 @@ final class MethodChannelAndroidSecurity implements AndroidSecurityChannel {
           const MethodChannel('io.github.bitdevcode.sahayak/platform_security');
 
   final MethodChannel _channel;
-
-  @override
-  Future<void> setFlagSecure({required bool enabled}) async {
-    try {
-      await _channel.invokeMethod<bool>('setFlagSecure', {'enabled': enabled});
-    } on MissingPluginException {
-      // Non-Android host platforms (Linux/Windows/tests) gracefully no-op.
-    }
-  }
+  static final Stopwatch _fallbackMonotonicWatch = Stopwatch()..start();
 
   @override
   Future<void> copySensitiveOtp({
@@ -231,24 +225,39 @@ final class MethodChannelAndroidSecurity implements AndroidSecurityChannel {
   }
 
   @override
-  Future<String?> readActiveBiometricAlias({required String vaultPath}) async {
+  Future<bool> captureActiveBiometricAliasForCleanup({
+    required String vaultPath,
+  }) async {
     try {
-      return await _channel.invokeMethod<String>('readActiveBiometricAlias', {
-        'vaultPath': vaultPath,
-      });
+      final captured = await _channel.invokeMethod<bool>(
+        'captureActiveBiometricAliasForCleanup',
+        {'vaultPath': vaultPath},
+      );
+      return captured ?? false;
     } on MissingPluginException {
-      return null;
+      return false;
+    } on PlatformException catch (ex) {
+      throw PlatformSecurityFailure(
+        code: ex.code,
+        detail: ex.message ?? ex.code,
+      );
     }
   }
 
   @override
-  Future<void> cleanupStaleBiometricAlias({required String keyAlias}) async {
+  Future<bool> commitStaleBiometricCleanup({
+    required bool deleteCaptured,
+  }) async {
     try {
-      await _channel.invokeMethod<bool>('cleanupStaleBiometricAlias', {
-        'keyAlias': keyAlias,
-      });
+      final deleted = await _channel.invokeMethod<bool>(
+        'commitStaleBiometricCleanup',
+        {'deleteCaptured': deleteCaptured},
+      );
+      return deleted ?? false;
     } on MissingPluginException {
-      // Graceful no-op outside Android.
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 
@@ -374,6 +383,21 @@ final class MethodChannelAndroidSecurity implements AndroidSecurityChannel {
     } on PlatformException {
       return const DeviceDiagnostics(androidSdkInt: 0, primaryAbi: 'unknown');
     }
+  }
+
+  @override
+  Future<int> getElapsedRealtimeMs() async {
+    try {
+      final elapsed = await _channel.invokeMethod<int>('getElapsedRealtimeMs');
+      if (elapsed != null && elapsed >= 0) {
+        return elapsed;
+      }
+    } on MissingPluginException {
+      // Fall through to process-monotonic Stopwatch outside Android.
+    } on PlatformException {
+      // Fall through to process-monotonic Stopwatch on channel error.
+    }
+    return _fallbackMonotonicWatch.elapsedMilliseconds;
   }
 
   @override

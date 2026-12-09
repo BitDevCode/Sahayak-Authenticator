@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/l10n/generated/app_localizations.dart';

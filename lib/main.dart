@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/sahayak_app.dart';
@@ -16,7 +15,6 @@ Future<void> main() async {
 
   await initializeRustBridge();
   const securityChannel = MethodChannelAndroidSecurity();
-  await securityChannel.setFlagSecure(enabled: true);
 
   final prefs = await SharedPreferences.getInstance();
   final vaultPaths = await VaultPaths.resolveDefault();

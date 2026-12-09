@@ -65,9 +65,11 @@ final class VaultSessionRepository {
     negativeButtonText: negativeButtonText,
   );
 
-  Future<void> lockVault() async {
+  Future<void> lockVault({bool clearClipboard = true}) async {
     await bridge.lockVault();
-    await security.clearSensitiveClipboard();
+    if (clearClipboard) {
+      await security.clearSensitiveClipboard();
+    }
   }
 
   Future<Uint8List?> pickBackupFile() => security.importBackupViaSaf();

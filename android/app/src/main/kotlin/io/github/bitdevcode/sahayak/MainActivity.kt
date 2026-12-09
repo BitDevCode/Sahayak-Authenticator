@@ -93,7 +93,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "setFlagSecure" -> handleSetFlagSecure(result)
             "copySensitiveOtp" -> handleCopySensitiveOtp(call, result)
             "clearSensitiveClipboard" -> {
                 sensitiveClipboardManager.clearNowIfOwned()
@@ -108,8 +107,6 @@ class MainActivity : FlutterFragmentActivity() {
             "captureActiveBiometricAliasForCleanup" ->
                 handleCaptureActiveBiometricAliasForCleanup(call, result)
             "commitStaleBiometricCleanup" -> handleCommitStaleBiometricCleanup(call, result)
-            "readActiveBiometricAlias" -> handleReadActiveBiometricAlias(call, result)
-            "cleanupStaleBiometricAlias" -> handleCleanupStaleBiometricAlias(call, result)
             "exportBackupViaSaf" -> handleExportBackupViaSaf(call, result)
             "importBackupViaSaf" -> handleImportBackupViaSaf(result)
             "pickQrImageViaPhotoPicker" -> handlePickQrImageViaPhotoPicker(result)
@@ -200,11 +197,6 @@ class MainActivity : FlutterFragmentActivity() {
                 "primaryAbi" to primaryAbi,
             ),
         )
-    }
-
-    private fun handleSetFlagSecure(result: MethodChannel.Result) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        result.success(true)
     }
 
     private fun handleCopySensitiveOtp(call: MethodCall, result: MethodChannel.Result) {
@@ -319,25 +311,6 @@ class MainActivity : FlutterFragmentActivity() {
     ) {
         val deleteCaptured = call.argument<Boolean>("deleteCaptured") ?: false
         result.success(keystoreBiometricManager.commitStaleBiometricCleanup(deleteCaptured))
-    }
-
-    private fun handleReadActiveBiometricAlias(call: MethodCall, result: MethodChannel.Result) {
-        val vaultPath = call.argument<String>("vaultPath")
-        if (vaultPath.isNullOrBlank()) {
-            result.error("invalid_input", "vaultPath is required", null)
-            return
-        }
-        result.success(keystoreBiometricManager.readActiveBiometricAlias(vaultPath))
-    }
-
-    private fun handleCleanupStaleBiometricAlias(call: MethodCall, result: MethodChannel.Result) {
-        val keyAlias = call.argument<String>("keyAlias")
-        if (keyAlias.isNullOrBlank()) {
-            result.success(false)
-            return
-        }
-        val deleted = keystoreBiometricManager.cleanupStaleAlias(keyAlias)
-        result.success(deleted)
     }
 
     private fun handleExportBackupViaSaf(call: MethodCall, result: MethodChannel.Result) {

@@ -15,7 +15,7 @@ Sahayak uses standard, audited RustCrypto primitives exclusively (never custom c
 | **AEAD Encryption** | `XChaCha20-Poly1305` (draft-irtf-cfrg-xchacha) | `chacha20poly1305 ^0.10.1` | 256-bit key (`32 B`), 192-bit nonce (`24 B`), 128-bit tag (`16 B`) |
 | **Password KDF** | `Argon2id` v0x13 (RFC 9106) | `argon2 ^0.5.3` | `m = 65536 KiB` (64 MiB), `t = 3`, `p = 1`, `16 B` salt, `32 B` output |
 | **Key Derivation** | `HKDF-SHA256` (RFC 5869) | `hkdf ^0.12.4`, `sha2 ^0.10.9` | Salt = `vault_id` (16 raw UUID bytes), 32-byte OKM |
-| **CSPRNG** | OS Entropy (`getrandom(2)`) | `getrandom ^0.2.15` | Used for DEK, salts, nonces, and `bio_slot_secret` |
+| **CSPRNG** | OS Entropy (`getrandom(2)` / `SecureRandom`) | `getrandom ^0.2.15` (Rust), `java.security.SecureRandom` (Android) | `getrandom` for DEK, salts, and nonces; Android `SecureRandom` for 32-byte `bio_slot_secret` |
 | **Memory Zeroization** | Deterministic wipe on drop | `zeroize ^1.8.1` | `Zeroizing<T>` and `#[derive(Zeroize, ZeroizeOnDrop)]` |
 | **Constant-Time Compare** | Side-channel-resistant eq | `subtle ^2.6.1` | `ConstantTimeEq` for magic, tags, secrets |
 | **OTP MACs** | `HMAC-SHA1`, `HMAC-SHA256`, `HMAC-SHA512` | `hmac ^0.12.1`, `sha1 ^0.10.6`, `sha2 ^0.10.9` | RFC 4226 (HOTP) & RFC 6238 (TOTP) |

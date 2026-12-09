@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
@@ -27,6 +26,14 @@ abstract final class RestoreBackupWizard {
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text(failure.localizedMessage(l10n))),
+      );
+      return;
+    } catch (_) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(const UnexpectedVaultFailure().localizedMessage(l10n)),
+        ),
       );
       return;
     }
@@ -108,9 +115,13 @@ abstract final class RestoreBackupWizard {
       builder: (dialogContext) => AlertDialog(
         title: Text(title),
         content: TextField(
+          key: const Key('restore_backup_password_field'),
           controller: controller,
           obscureText: true,
           autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
           decoration: InputDecoration(labelText: label),
         ),
         actions: [

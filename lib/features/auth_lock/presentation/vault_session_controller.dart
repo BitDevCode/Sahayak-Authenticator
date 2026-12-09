@@ -240,8 +240,9 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
   }
 
   /// Immediately marks the session locked so UI timers stop and `GoRouter`
-  /// redirects to `/lock` before zeroizing Rust vault memory and clipboard.
-  Future<void> lockNow() async {
+  /// redirects to `/lock` before zeroizing Rust vault memory (and optionally
+  /// clearing owned sensitive clipboard contents on manual lock).
+  Future<void> lockNow({bool clearClipboard = true}) async {
     final current = state.value;
     if (current != null &&
         (current.isUnlocked || current.lastFailure != null)) {
@@ -249,7 +250,7 @@ final class VaultSessionController extends AsyncNotifier<VaultSessionState> {
         current.copyWith(isUnlocked: false, isBusy: false, clearFailure: true),
       );
     }
-    await _repo.lockVault();
+    await _repo.lockVault(clearClipboard: clearClipboard);
   }
 
   void applyUpdatedStatus(VaultStatus status) {

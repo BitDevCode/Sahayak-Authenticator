@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
@@ -251,6 +250,9 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 enabled: !isBusy && !isLockedOut,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submitPassword(),
                 decoration: InputDecoration(

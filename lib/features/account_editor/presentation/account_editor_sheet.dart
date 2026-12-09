@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
@@ -229,6 +228,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
               enabled: !editorState.isSubmitting,
               autocorrect: false,
               enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
               textCapitalization: TextCapitalization.characters,
               onChanged: (value) {
                 ref
