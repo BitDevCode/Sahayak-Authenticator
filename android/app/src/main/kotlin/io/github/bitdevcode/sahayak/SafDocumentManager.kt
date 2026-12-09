@@ -3,14 +3,15 @@ package io.github.bitdevcode.sahayak
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
+import java.util.Arrays
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
@@ -40,37 +41,65 @@ sealed class SafOperationResult<out T> {
  *   imports and QR image selections to prevent OOM DoS attacks.
  * - Never writes QR images or imported backup payloads to unencrypted temporary cache files.
  */
-class SafDocumentManager(
-    private val activity: FragmentActivity,
-    private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor(),
+class SafDocumentManager internal constructor(
+    private val openOutputStream: (Uri) -> OutputStream?,
+    private val openInputStream: (Uri) -> InputStream?,
+    private val ioExecutor: ExecutorService,
+    private val postToMain: (Runnable) -> Unit,
+    registerCreateDocument: ((Uri?) -> Unit) -> (String) -> Unit,
+    registerOpenDocument: ((Uri?) -> Unit) -> (Array<String>) -> Unit,
+    registerPhotoPicker: ((Uri?) -> Unit) -> (PickVisualMediaRequest) -> Unit,
 ) {
-    private val mainHandler = Handler(Looper.getMainLooper())
+    constructor(
+        activity: FragmentActivity,
+        ioExecutor: ExecutorService = Executors.newSingleThreadExecutor(),
+    ) : this(
+        openOutputStream = { uri -> activity.contentResolver.openOutputStream(uri, "wt") },
+        openInputStream = { uri -> activity.contentResolver.openInputStream(uri) },
+        ioExecutor = ioExecutor,
+        postToMain = createMainThreadPoster(),
+        registerCreateDocument = { onResult ->
+            val launcher = activity.registerForActivityResult(
+                ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE),
+            ) { uri: Uri? ->
+                onResult(uri)
+            }
+            val launch: (String) -> Unit = { fileName -> launcher.launch(fileName) }
+            launch
+        },
+        registerOpenDocument = { onResult ->
+            val launcher = activity.registerForActivityResult(
+                ActivityResultContracts.OpenDocument(),
+            ) { uri: Uri? ->
+                onResult(uri)
+            }
+            val launch: (Array<String>) -> Unit = { mimeTypes -> launcher.launch(mimeTypes) }
+            launch
+        },
+        registerPhotoPicker = { onResult ->
+            val launcher = activity.registerForActivityResult(
+                ActivityResultContracts.PickVisualMedia(),
+            ) { uri: Uri? ->
+                onResult(uri)
+            }
+            val launch: (PickVisualMediaRequest) -> Unit = { request -> launcher.launch(request) }
+            launch
+        },
+    )
 
     private var pendingExportBytes: ByteArray? = null
     private var pendingExportCallback: ((SafOperationResult<Boolean>) -> Unit)? = null
     private var pendingImportCallback: ((SafOperationResult<ByteArray>) -> Unit)? = null
     private var pendingQrImageCallback: ((SafOperationResult<ByteArray>) -> Unit)? = null
 
-    private val createDocumentLauncher: ActivityResultLauncher<String> =
-        activity.registerForActivityResult(
-            ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE),
-        ) { uri: Uri? ->
-            handleCreateDocumentResult(uri)
-        }
+    private val launchCreateDocument: (String) -> Unit =
+        registerCreateDocument(::handleCreateDocumentResult)
 
-    private val openDocumentLauncher: ActivityResultLauncher<Array<String>> =
-        activity.registerForActivityResult(
-            ActivityResultContracts.OpenDocument(),
-        ) { uri: Uri? ->
-            handleOpenDocumentResult(uri)
-        }
+    private val launchOpenDocument: (Array<String>) -> Unit =
+        registerOpenDocument(::handleOpenDocumentResult)
 
-    private val photoPickerLauncher: ActivityResultLauncher<PickVisualMediaRequest> =
-        activity.registerForActivityResult(
-            ActivityResultContracts.PickVisualMedia(),
-        ) { uri: Uri? ->
-            handlePhotoPickerResult(uri)
-        }
+    private val launchPhotoPicker: (PickVisualMediaRequest) -> Unit =
+        registerPhotoPicker(::handlePhotoPickerResult)
 
     /**
      * Launches SAF `ACTION_CREATE_DOCUMENT` defaulting to `sahayak-backup-YYYYMMDD-HHMM.sahayak`
@@ -109,10 +138,22 @@ class SafDocumentManager(
             return
         }
 
-        pendingExportBytes = backupBytes
+        pendingExportBytes = backupBytes.copyOf()
         pendingExportCallback = onComplete
         val fileName = sanitizeBackupFileName(suggestedFileName)
-        createDocumentLauncher.launch(fileName)
+        try {
+            launchCreateDocument(fileName)
+        } catch (_: Exception) {
+            pendingExportBytes?.let { Arrays.fill(it, 0.toByte()) }
+            pendingExportBytes = null
+            pendingExportCallback = null
+            onComplete(
+                SafOperationResult.Error(
+                    code = CODE_IO_ERROR,
+                    message = MSG_PICKER_UNAVAILABLE,
+                ),
+            )
+        }
     }
 
     /**
@@ -129,7 +170,17 @@ class SafDocumentManager(
             return
         }
         pendingImportCallback = onComplete
-        openDocumentLauncher.launch(arrayOf("*/*"))
+        try {
+            launchOpenDocument(arrayOf("*/*"))
+        } catch (_: Exception) {
+            pendingImportCallback = null
+            onComplete(
+                SafOperationResult.Error(
+                    code = CODE_IO_ERROR,
+                    message = MSG_PICKER_UNAVAILABLE,
+                ),
+            )
+        }
     }
 
     /**
@@ -147,12 +198,27 @@ class SafDocumentManager(
             return
         }
         pendingQrImageCallback = onComplete
-        photoPickerLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-        )
+        try {
+            launchPhotoPicker(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+            )
+        } catch (_: Exception) {
+            pendingQrImageCallback = null
+            onComplete(
+                SafOperationResult.Error(
+                    code = CODE_IO_ERROR,
+                    message = MSG_PICKER_UNAVAILABLE,
+                ),
+            )
+        }
     }
 
     fun shutdown() {
+        pendingExportBytes?.let { Arrays.fill(it, 0.toByte()) }
+        pendingExportBytes = null
+        pendingExportCallback = null
+        pendingImportCallback = null
+        pendingQrImageCallback = null
         ioExecutor.shutdown()
     }
 
@@ -162,15 +228,19 @@ class SafDocumentManager(
         pendingExportBytes = null
         pendingExportCallback = null
 
-        if (callback == null) return
+        if (callback == null) {
+            bytes?.let { Arrays.fill(it, 0.toByte()) }
+            return
+        }
         if (uri == null || bytes == null) {
+            bytes?.let { Arrays.fill(it, 0.toByte()) }
             callback(SafOperationResult.Cancelled)
             return
         }
 
         ioExecutor.execute {
             val result = try {
-                val stream = activity.contentResolver.openOutputStream(uri, "wt")
+                val stream = openOutputStream(uri)
                 if (stream == null) {
                     SafOperationResult.Error(
                         code = CODE_IO_ERROR,
@@ -193,8 +263,10 @@ class SafDocumentManager(
                     code = CODE_PERMISSION_ERROR,
                     message = "Destination write permission denied: ${ex.javaClass.simpleName}",
                 )
+            } finally {
+                Arrays.fill(bytes, 0.toByte())
             }
-            mainHandler.post { callback(result) }
+            postToMain(Runnable { callback(result) })
         }
     }
 
@@ -227,7 +299,7 @@ class SafDocumentManager(
     ) {
         ioExecutor.execute {
             val result = try {
-                val stream = activity.contentResolver.openInputStream(uri)
+                val stream = openInputStream(uri)
                 if (stream == null) {
                     SafOperationResult.Error(
                         code = CODE_IO_ERROR,
@@ -249,7 +321,7 @@ class SafDocumentManager(
                     message = "File read permission denied: ${ex.javaClass.simpleName}",
                 )
             }
-            mainHandler.post { callback(result) }
+            postToMain(Runnable { callback(result) })
         }
     }
 
@@ -263,7 +335,13 @@ class SafDocumentManager(
         const val CODE_INVALID_INPUT = "invalid_input"
         const val CODE_OPERATION_IN_PROGRESS = "operation_in_progress"
 
+        private const val MSG_PICKER_UNAVAILABLE = "Required system picker is unavailable."
         private const val READ_BUFFER_BYTES = 16 * 1024
+
+        private fun createMainThreadPoster(): (Runnable) -> Unit {
+            val mainHandler = Handler(Looper.getMainLooper())
+            return { runnable -> mainHandler.post(runnable) }
+        }
 
         internal fun defaultBackupFileName(now: Date = Date()): String {
             val formatter = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US)

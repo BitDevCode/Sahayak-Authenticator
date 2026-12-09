@@ -23,10 +23,24 @@ import javax.crypto.SecretKey
  * - Tracks initialized `vault_id` sentinels in `AndroidKeyStore` so deleting `backoff_state.json`
  *   on disk triggers tamper escalation in Rust instead of silently resetting failed attempts.
  */
-class BackoffMacManager(
-    private val context: Context,
+class BackoffMacManager internal constructor(
+    private val bootCountProvider: () -> Int,
+    private val elapsedRealtimeProvider: () -> Long,
+    private val currentTimeMillisProvider: () -> Long,
+    private val hmacKeyProvider: () -> SecretKey,
+    private val hasSentinelStore: (String) -> Boolean,
+    private val registerSentinelStore: (String) -> Unit,
 ) {
-    private val keyStoreLock = Any()
+    constructor(context: Context) : this(
+        bootCountProvider = {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        },
+        elapsedRealtimeProvider = { SystemClock.elapsedRealtime() },
+        currentTimeMillisProvider = { System.currentTimeMillis() },
+        hmacKeyProvider = { getOrCreateHmacKey() },
+        hasSentinelStore = { alias -> hasSentinelInKeystore(alias) },
+        registerSentinelStore = { alias -> registerSentinelInKeystore(alias) },
+    )
 
     /**
      * Returns `[bootCount, elapsedRealtimeMs, wallEpochS]` for Rust's hybrid monotonic/wall clock.
@@ -35,14 +49,14 @@ class BackoffMacManager(
      */
     fun getClockSnapshot(): LongArray {
         val bootCount = try {
-            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+            bootCountProvider()
                 .coerceAtLeast(0)
                 .toLong()
         } catch (_: SecurityException) {
             0L
         }
-        val elapsedRealtimeMs = SystemClock.elapsedRealtime().coerceAtLeast(0L)
-        val wallEpochS = System.currentTimeMillis() / 1000L
+        val elapsedRealtimeMs = elapsedRealtimeProvider().coerceAtLeast(0L)
+        val wallEpochS = currentTimeMillisProvider() / 1000L
         return longArrayOf(bootCount, elapsedRealtimeMs, wallEpochS)
     }
 
@@ -52,7 +66,7 @@ class BackoffMacManager(
      * Invoked directly from Rust via JNI signature `([B)[B`.
      */
     fun computeMac(payload: ByteArray): ByteArray {
-        val key = getOrCreateHmacKey()
+        val key = hmacKeyProvider()
         val mac = Mac.getInstance(HMAC_ALGORITHM)
         mac.init(key)
         return mac.doFinal(payload)
@@ -78,10 +92,7 @@ class BackoffMacManager(
      */
     fun hasVaultSentinel(vaultId: String): Boolean {
         val alias = sentinelAlias(vaultId)
-        synchronized(keyStoreLock) {
-            val ks = loadAndroidKeyStore()
-            return ks.containsAlias(alias)
-        }
+        return hasSentinelStore(alias)
     }
 
     /**
@@ -91,53 +102,63 @@ class BackoffMacManager(
      */
     fun registerVaultSentinel(vaultId: String) {
         val alias = sentinelAlias(vaultId)
-        synchronized(keyStoreLock) {
-            val ks = loadAndroidKeyStore()
-            if (ks.containsAlias(alias)) {
-                return
-            }
-            val spec = KeyGenParameterSpec.Builder(
-                alias,
-                KeyProperties.PURPOSE_SIGN,
-            )
-                .setKeySize(256)
-                .setUserAuthenticationRequired(false)
-                .build()
-            val keyGenerator = KeyGenerator.getInstance(HMAC_ALGORITHM, ANDROID_KEYSTORE)
-            keyGenerator.init(spec)
-            keyGenerator.generateKey()
-        }
+        registerSentinelStore(alias)
     }
-
-    private fun getOrCreateHmacKey(): SecretKey {
-        synchronized(keyStoreLock) {
-            val ks = loadAndroidKeyStore()
-            val existing = ks.getKey(BACKOFF_MAC_ALIAS, null) as? SecretKey
-            if (existing != null) {
-                return existing
-            }
-            val spec = KeyGenParameterSpec.Builder(
-                BACKOFF_MAC_ALIAS,
-                KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
-            )
-                .setKeySize(256)
-                .setUserAuthenticationRequired(false)
-                .build()
-            val keyGenerator = KeyGenerator.getInstance(HMAC_ALGORITHM, ANDROID_KEYSTORE)
-            keyGenerator.init(spec)
-            return keyGenerator.generateKey()
-        }
-    }
-
-    private fun loadAndroidKeyStore(): KeyStore =
-        KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        private const val BACKOFF_MAC_ALIAS = "sahayak_backoff_mac_v1"
-        private const val SENTINEL_PREFIX = "sahayak_vault_sentinel_"
+        internal const val BACKOFF_MAC_ALIAS = "sahayak_backoff_mac_v1"
+        internal const val SENTINEL_PREFIX = "sahayak_vault_sentinel_"
         private const val HMAC_ALGORITHM = KeyProperties.KEY_ALGORITHM_HMAC_SHA256
         private const val HMAC_SHA256_BYTES = 32
+
+        private val keyStoreLock = Any()
+
+        private fun hasSentinelInKeystore(alias: String): Boolean =
+            synchronized(keyStoreLock) {
+                loadAndroidKeyStore().containsAlias(alias)
+            }
+
+        private fun registerSentinelInKeystore(alias: String) {
+            synchronized(keyStoreLock) {
+                val ks = loadAndroidKeyStore()
+                if (ks.containsAlias(alias)) {
+                    return
+                }
+                val spec = KeyGenParameterSpec.Builder(
+                    alias,
+                    KeyProperties.PURPOSE_SIGN,
+                )
+                    .setKeySize(256)
+                    .setUserAuthenticationRequired(false)
+                    .build()
+                val keyGenerator = KeyGenerator.getInstance(HMAC_ALGORITHM, ANDROID_KEYSTORE)
+                keyGenerator.init(spec)
+                keyGenerator.generateKey()
+            }
+        }
+
+        private fun getOrCreateHmacKey(): SecretKey =
+            synchronized(keyStoreLock) {
+                val ks = loadAndroidKeyStore()
+                val existing = ks.getKey(BACKOFF_MAC_ALIAS, null) as? SecretKey
+                if (existing != null) {
+                    return existing
+                }
+                val spec = KeyGenParameterSpec.Builder(
+                    BACKOFF_MAC_ALIAS,
+                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
+                )
+                    .setKeySize(256)
+                    .setUserAuthenticationRequired(false)
+                    .build()
+                val keyGenerator = KeyGenerator.getInstance(HMAC_ALGORITHM, ANDROID_KEYSTORE)
+                keyGenerator.init(spec)
+                keyGenerator.generateKey()
+            }
+
+        private fun loadAndroidKeyStore(): KeyStore =
+            KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
         internal fun sentinelAlias(vaultId: String): String {
             val digest = MessageDigest.getInstance("SHA-256")

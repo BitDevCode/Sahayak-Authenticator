@@ -224,8 +224,11 @@ class KeystoreBiometricManager(
     private val promptGateway: BiometricPromptGateway,
     private val rustBioBridge: RustBioBridge = RustBioJni,
     private val secureRandom: SecureRandom = SecureRandom(),
-    private val aliasGenerator: () -> String = { "sahayak_bio_v1_${UUID.randomUUID()}" },
+    private val aliasGenerator: () -> String = { "$KEY_ALIAS_PREFIX${UUID.randomUUID()}" },
 ) {
+    private val staleAliasLock = Any()
+    private var pendingStaleBiometricAlias: String? = null
+
     fun getBiometricCapability(): BiometricCapability = promptGateway.getBiometricCapability()
 
     /**
@@ -286,9 +289,7 @@ class KeystoreBiometricManager(
             return
         }
 
-        val previousAlias = runCatching {
-            rustBioBridge.readBiometricSlotHeader(vaultPath)?.keyAlias
-        }.getOrNull()
+        val previousAlias = readBiometricSlotHeaderSafely(vaultPath)?.keyAlias
 
         val newAlias = aliasGenerator()
         val prepared = try {
@@ -335,7 +336,11 @@ class KeystoreBiometricManager(
                         nowUnixS = nowUnixS,
                     )
                     if (status == RustBioJni.STATUS_OK) {
-                        if (previousAlias != null && previousAlias != prepared.keyAlias) {
+                        if (
+                            previousAlias != null &&
+                            previousAlias != prepared.keyAlias &&
+                            previousAlias.startsWith(KEY_ALIAS_PREFIX)
+                        ) {
                             runCatching { keystoreBackend.deleteKey(previousAlias) }
                         }
                         onComplete(BiometricOperationResult.Success(prepared.securityLevel))
@@ -386,7 +391,7 @@ class KeystoreBiometricManager(
             return
         }
 
-        val header = rustBioBridge.readBiometricSlotHeader(vaultPath)
+        val header = readBiometricSlotHeaderSafely(vaultPath)
         if (header == null) {
             onComplete(
                 BiometricOperationResult.Failure(
@@ -422,7 +427,9 @@ class KeystoreBiometricManager(
         val decryptCipher = try {
             keystoreBackend.initDecryptCipher(secretKey, header.ivBytes)
         } catch (_: KeyPermanentlyInvalidatedException) {
-            runCatching { keystoreBackend.deleteKey(header.keyAlias) }
+            if (header.keyAlias.startsWith(KEY_ALIAS_PREFIX)) {
+                runCatching { keystoreBackend.deleteKey(header.keyAlias) }
+            }
             onComplete(
                 BiometricOperationResult.Failure(
                     code = CODE_KEY_INVALIDATED,
@@ -460,7 +467,9 @@ class KeystoreBiometricManager(
                         onComplete(mapJniFailure(status))
                     }
                 } catch (_: KeyPermanentlyInvalidatedException) {
-                    runCatching { keystoreBackend.deleteKey(header.keyAlias) }
+                    if (header.keyAlias.startsWith(KEY_ALIAS_PREFIX)) {
+                        runCatching { keystoreBackend.deleteKey(header.keyAlias) }
+                    }
                     onComplete(
                         BiometricOperationResult.Failure(
                             code = CODE_KEY_INVALIDATED,
@@ -492,8 +501,11 @@ class KeystoreBiometricManager(
      * and re-seal the vault payload with a fresh 24-byte `payload_nonce`.
      */
     fun deleteBiometricKey(vaultPath: String): Boolean {
-        val header = rustBioBridge.readBiometricSlotHeader(vaultPath) ?: return false
-        keystoreBackend.deleteKey(header.keyAlias)
+        val header = readBiometricSlotHeaderSafely(vaultPath) ?: return false
+        if (!header.keyAlias.startsWith(KEY_ALIAS_PREFIX)) {
+            return false
+        }
+        runCatching { keystoreBackend.deleteKey(header.keyAlias) }
         return true
     }
 
@@ -502,16 +514,54 @@ class KeystoreBiometricManager(
      * keys can be deleted cleanly after the replacement succeeds.
      */
     fun readActiveBiometricAlias(vaultPath: String): String? =
-        rustBioBridge.readBiometricSlotHeader(vaultPath)?.keyAlias
+        readBiometricSlotHeaderSafely(vaultPath)?.keyAlias
+
+    /**
+     * Reads the vault's active biometric key alias over JNI and caches it strictly inside Kotlin
+     * memory for post-restore cleanup, returning only whether a valid biometric alias was captured.
+     */
+    fun captureActiveBiometricAliasForCleanup(vaultPath: String): Boolean {
+        val alias = readBiometricSlotHeaderSafely(vaultPath)?.keyAlias
+            ?.takeIf { it.startsWith(KEY_ALIAS_PREFIX) }
+        synchronized(staleAliasLock) {
+            pendingStaleBiometricAlias = alias
+        }
+        return alias != null
+    }
+
+    /**
+     * Completes a previously captured stale biometric alias cleanup.
+     *
+     * When `deleteCaptured` is `true`, deletes the cached `sahayak_bio_v1_*` Keystore key and
+     * clears the cache. When `false`, discards the cached alias without deleting any key.
+     */
+    fun commitStaleBiometricCleanup(deleteCaptured: Boolean): Boolean {
+        val alias = synchronized(staleAliasLock) {
+            val captured = pendingStaleBiometricAlias
+            pendingStaleBiometricAlias = null
+            captured
+        } ?: return false
+        if (!deleteCaptured) {
+            return false
+        }
+        return cleanupStaleAlias(alias)
+    }
 
     /**
      * Removes a previously captured stale alias (for example, after replacing a local vault).
+     * Strictly restricted to biometric key aliases (`KEY_ALIAS_PREFIX`) so backoff MAC and
+     * vault sentinel keys in Android Keystore can never be deleted via this method.
      */
-    fun cleanupStaleAlias(keyAlias: String) {
-        if (keyAlias.isNotBlank()) {
-            keystoreBackend.deleteKey(keyAlias)
+    fun cleanupStaleAlias(keyAlias: String): Boolean {
+        if (!keyAlias.startsWith(KEY_ALIAS_PREFIX)) {
+            return false
         }
+        runCatching { keystoreBackend.deleteKey(keyAlias) }
+        return true
     }
+
+    private fun readBiometricSlotHeaderSafely(vaultPath: String): BiometricSlotHeaderJni? =
+        runCatching { rustBioBridge.readBiometricSlotHeader(vaultPath) }.getOrNull()
 
     private fun isStrongBoxFallbackException(ex: Throwable): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && ex is StrongBoxUnavailableException) {
@@ -551,6 +601,8 @@ class KeystoreBiometricManager(
         }
 
     companion object {
+        const val KEY_ALIAS_PREFIX = "sahayak_bio_v1_"
+
         const val SECURITY_LEVEL_STRONGBOX = "strongbox"
         const val SECURITY_LEVEL_TEE = "tee"
 

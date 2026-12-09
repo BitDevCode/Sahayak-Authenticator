@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,7 +73,17 @@ class MainActivity : FlutterFragmentActivity() {
         ).setMethodCallHandler(::handleMethodCall)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::sensitiveClipboardManager.isInitialized) {
+            sensitiveClipboardManager.onHostWindowFocusGained()
+        }
+    }
+
     override fun onDestroy() {
+        if (::sensitiveClipboardManager.isInitialized) {
+            sensitiveClipboardManager.dispose()
+        }
         if (::safDocumentManager.isInitialized) {
             safDocumentManager.shutdown()
         }
@@ -82,7 +93,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "setFlagSecure" -> handleSetFlagSecure(call, result)
+            "setFlagSecure" -> handleSetFlagSecure(result)
             "copySensitiveOtp" -> handleCopySensitiveOtp(call, result)
             "clearSensitiveClipboard" -> {
                 sensitiveClipboardManager.clearNowIfOwned()
@@ -94,6 +105,9 @@ class MainActivity : FlutterFragmentActivity() {
             "enableBiometricUnlock" -> handleEnableBiometricUnlock(call, result)
             "unlockWithBiometrics" -> handleUnlockWithBiometrics(call, result)
             "deleteBiometricKey" -> handleDeleteBiometricKey(call, result)
+            "captureActiveBiometricAliasForCleanup" ->
+                handleCaptureActiveBiometricAliasForCleanup(call, result)
+            "commitStaleBiometricCleanup" -> handleCommitStaleBiometricCleanup(call, result)
             "readActiveBiometricAlias" -> handleReadActiveBiometricAlias(call, result)
             "cleanupStaleBiometricAlias" -> handleCleanupStaleBiometricAlias(call, result)
             "exportBackupViaSaf" -> handleExportBackupViaSaf(call, result)
@@ -103,6 +117,7 @@ class MainActivity : FlutterFragmentActivity() {
             "openExternalUrl" -> handleOpenExternalUrl(call, result)
             "shareText" -> handleShareText(call, result)
             "getDeviceDiagnostics" -> handleGetDeviceDiagnostics(result)
+            "getElapsedRealtimeMs" -> result.success(SystemClock.elapsedRealtime())
             else -> result.notImplemented()
         }
     }
@@ -125,7 +140,12 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         pendingCameraPermissionResult = result
-        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        try {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        } catch (_: Exception) {
+            pendingCameraPermissionResult = null
+            result.success("denied")
+        }
     }
 
     private fun handleOpenExternalUrl(call: MethodCall, result: MethodChannel.Result) {
@@ -182,14 +202,9 @@ class MainActivity : FlutterFragmentActivity() {
         )
     }
 
-    private fun handleSetFlagSecure(call: MethodCall, result: MethodChannel.Result) {
-        val enabled = call.argument<Boolean>("enabled") ?: true
-        if (enabled) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        result.success(enabled)
+    private fun handleSetFlagSecure(result: MethodChannel.Result) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        result.success(true)
     }
 
     private fun handleCopySensitiveOtp(call: MethodCall, result: MethodChannel.Result) {
@@ -286,6 +301,26 @@ class MainActivity : FlutterFragmentActivity() {
         result.success(deleted)
     }
 
+    private fun handleCaptureActiveBiometricAliasForCleanup(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val vaultPath = call.argument<String>("vaultPath")
+        if (vaultPath.isNullOrBlank()) {
+            result.error("invalid_input", "vaultPath is required", null)
+            return
+        }
+        result.success(keystoreBiometricManager.captureActiveBiometricAliasForCleanup(vaultPath))
+    }
+
+    private fun handleCommitStaleBiometricCleanup(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val deleteCaptured = call.argument<Boolean>("deleteCaptured") ?: false
+        result.success(keystoreBiometricManager.commitStaleBiometricCleanup(deleteCaptured))
+    }
+
     private fun handleReadActiveBiometricAlias(call: MethodCall, result: MethodChannel.Result) {
         val vaultPath = call.argument<String>("vaultPath")
         if (vaultPath.isNullOrBlank()) {
@@ -301,8 +336,8 @@ class MainActivity : FlutterFragmentActivity() {
             result.success(false)
             return
         }
-        keystoreBiometricManager.cleanupStaleAlias(keyAlias)
-        result.success(true)
+        val deleted = keystoreBiometricManager.cleanupStaleAlias(keyAlias)
+        result.success(deleted)
     }
 
     private fun handleExportBackupViaSaf(call: MethodCall, result: MethodChannel.Result) {

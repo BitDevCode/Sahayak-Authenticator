@@ -106,6 +106,7 @@ class KeystoreBiometricManagerTest {
 
     private class FakeRustBioBridge : RustBioBridge {
         var header: BiometricSlotHeaderJni? = null
+        var throwOnReadHeader: Boolean = false
         var enrollStatus: Int = RustBioJni.STATUS_OK
         var unlockStatus: Int = RustBioJni.STATUS_OK
         var capturedEnrolledSecretRef: ByteArray? = null
@@ -115,7 +116,12 @@ class KeystoreBiometricManagerTest {
 
         override fun initAndroidRuntime(backoffManager: BackoffMacManager): Int = RustBioJni.STATUS_OK
 
-        override fun readBiometricSlotHeader(vaultPath: String): BiometricSlotHeaderJni? = header
+        override fun readBiometricSlotHeader(vaultPath: String): BiometricSlotHeaderJni? {
+            if (throwOnReadHeader) {
+                throw RuntimeException("Simulated JNI header read failure")
+            }
+            return header
+        }
 
         override fun enrollBiometricSlot(
             vaultPath: String,
@@ -309,7 +315,128 @@ class KeystoreBiometricManagerTest {
         assertFalse(backend.keys.containsKey("sahayak_bio_v1_cleanup"))
 
         backend.generateAesGcmKey("sahayak_bio_v1_stale_replace", useStrongBox = false)
-        manager.cleanupStaleAlias("sahayak_bio_v1_stale_replace")
+        assertTrue(manager.cleanupStaleAlias("sahayak_bio_v1_stale_replace"))
         assertFalse(backend.keys.containsKey("sahayak_bio_v1_stale_replace"))
+    }
+
+    @Test
+    fun cleanupStaleAliasRejectsNonBiometricNamespaces() {
+        val backend = InMemoryKeystoreBackend(strongBoxSupported = false)
+        backend.generateAesGcmKey(BackoffMacManager.BACKOFF_MAC_ALIAS, useStrongBox = false)
+        backend.generateAesGcmKey("sahayak_vault_sentinel_abc", useStrongBox = false)
+
+        val manager = KeystoreBiometricManager(
+            keystoreBackend = backend,
+            promptGateway = FakePromptGateway(),
+            rustBioBridge = FakeRustBioBridge(),
+        )
+
+        assertFalse(manager.cleanupStaleAlias(BackoffMacManager.BACKOFF_MAC_ALIAS))
+        assertFalse(manager.cleanupStaleAlias("sahayak_vault_sentinel_abc"))
+        assertFalse(manager.cleanupStaleAlias(""))
+        assertFalse(manager.cleanupStaleAlias("unrelated_alias"))
+
+        assertTrue(backend.deletedAliases.isEmpty())
+        assertTrue(backend.keys.containsKey(BackoffMacManager.BACKOFF_MAC_ALIAS))
+        assertTrue(backend.keys.containsKey("sahayak_vault_sentinel_abc"))
+    }
+
+    @Test
+    fun captureAndCommitStaleBiometricCleanupDeletesCapturedKeyOnce() {
+        val backend = InMemoryKeystoreBackend(strongBoxSupported = false)
+        val bridge = FakeRustBioBridge()
+        val manager = KeystoreBiometricManager(
+            keystoreBackend = backend,
+            promptGateway = FakePromptGateway(),
+            rustBioBridge = bridge,
+            aliasGenerator = { "sahayak_bio_v1_old_vault" },
+        )
+
+        manager.enableBiometricUnlock(
+            vaultPath = "/tmp/vault.sahayak",
+            nowUnixS = 1_765_000_000L,
+            promptTitle = "Enable",
+            promptSubtitle = "Subtitle",
+            negativeButtonText = "Cancel",
+        ) {}
+
+        assertTrue(manager.captureActiveBiometricAliasForCleanup("/tmp/vault.sahayak"))
+        assertTrue(backend.keys.containsKey("sahayak_bio_v1_old_vault"))
+
+        assertTrue(manager.commitStaleBiometricCleanup(deleteCaptured = true))
+        assertFalse(backend.keys.containsKey("sahayak_bio_v1_old_vault"))
+        assertTrue(backend.deletedAliases.contains("sahayak_bio_v1_old_vault"))
+
+        // Cache must be cleared after commit so a second commit is a no-op.
+        assertFalse(manager.commitStaleBiometricCleanup(deleteCaptured = true))
+    }
+
+    @Test
+    fun captureAndCommitStaleBiometricCleanupFalsePreservesKeyAndClearsCache() {
+        val backend = InMemoryKeystoreBackend(strongBoxSupported = false)
+        val bridge = FakeRustBioBridge()
+        val manager = KeystoreBiometricManager(
+            keystoreBackend = backend,
+            promptGateway = FakePromptGateway(),
+            rustBioBridge = bridge,
+            aliasGenerator = { "sahayak_bio_v1_preserved" },
+        )
+
+        manager.enableBiometricUnlock(
+            vaultPath = "/tmp/vault.sahayak",
+            nowUnixS = 1_765_000_000L,
+            promptTitle = "Enable",
+            promptSubtitle = "Subtitle",
+            negativeButtonText = "Cancel",
+        ) {}
+
+        assertTrue(manager.captureActiveBiometricAliasForCleanup("/tmp/vault.sahayak"))
+        assertFalse(manager.commitStaleBiometricCleanup(deleteCaptured = false))
+        assertTrue(backend.keys.containsKey("sahayak_bio_v1_preserved"))
+        assertFalse(backend.deletedAliases.contains("sahayak_bio_v1_preserved"))
+
+        // Subsequent commit(true) must not delete the preserved key because the cache was cleared.
+        assertFalse(manager.commitStaleBiometricCleanup(deleteCaptured = true))
+        assertTrue(backend.keys.containsKey("sahayak_bio_v1_preserved"))
+    }
+
+    @Test
+    fun unlockWithBiometricsHandlesNullAndThrowingSlotHeaderGracefully() {
+        val backend = InMemoryKeystoreBackend(strongBoxSupported = false)
+        val bridge = FakeRustBioBridge()
+        val manager = KeystoreBiometricManager(
+            keystoreBackend = backend,
+            promptGateway = FakePromptGateway(),
+            rustBioBridge = bridge,
+        )
+
+        var nullHeaderResult: BiometricOperationResult? = null
+        manager.unlockWithBiometrics(
+            vaultPath = "/tmp/vault.sahayak",
+            backoffPath = "/tmp/backoff_state.json",
+            promptTitle = "Unlock",
+            promptSubtitle = "Subtitle",
+            negativeButtonText = "Password",
+        ) { nullHeaderResult = it }
+
+        val nullFailure = nullHeaderResult as? BiometricOperationResult.Failure
+        assertNotNull(nullFailure)
+        assertEquals(KeystoreBiometricManager.CODE_BIOMETRIC_UNAVAILABLE, nullFailure?.code)
+
+        bridge.throwOnReadHeader = true
+        var throwingHeaderResult: BiometricOperationResult? = null
+        manager.unlockWithBiometrics(
+            vaultPath = "/tmp/vault.sahayak",
+            backoffPath = "/tmp/backoff_state.json",
+            promptTitle = "Unlock",
+            promptSubtitle = "Subtitle",
+            negativeButtonText = "Password",
+        ) { throwingHeaderResult = it }
+
+        val throwingFailure = throwingHeaderResult as? BiometricOperationResult.Failure
+        assertNotNull(throwingFailure)
+        assertEquals(KeystoreBiometricManager.CODE_BIOMETRIC_UNAVAILABLE, throwingFailure?.code)
+        assertFalse(manager.deleteBiometricKey("/tmp/vault.sahayak"))
+        assertFalse(manager.captureActiveBiometricAliasForCleanup("/tmp/vault.sahayak"))
     }
 }
