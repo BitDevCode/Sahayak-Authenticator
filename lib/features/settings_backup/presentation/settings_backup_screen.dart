@@ -670,46 +670,11 @@ class SettingsBackupScreen extends ConsumerWidget {
   Future<void> _showExportDialog(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final controller = TextEditingController();
 
     final password = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.settingsExportConfirmTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.settingsExportConfirmBody),
-            const SizedBox(height: AppSpacing.s16),
-            TextField(
-              controller: controller,
-              obscureText: true,
-              autofocus: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              enableIMEPersonalizedLearning: false,
-              decoration: InputDecoration(labelText: l10n.lockPasswordLabel),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text;
-              controller.clear();
-              Navigator.of(dialogContext).pop(value);
-            },
-            child: Text(l10n.actionConfirm),
-          ),
-        ],
-      ),
+      builder: (dialogContext) => const _ExportConfirmPasswordDialog(),
     );
-    controller.clear();
-    controller.dispose();
 
     if (!context.mounted || password == null || password.isEmpty) return;
 
@@ -734,97 +699,11 @@ class SettingsBackupScreen extends ConsumerWidget {
   ) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final formKey = GlobalKey<FormState>();
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
 
     final result = await showDialog<(String, String)>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.settingsChangePasswordTitle),
-        content: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: currentCtrl,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enableIMEPersonalizedLearning: false,
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsCurrentPasswordLabel,
-                  ),
-                  validator: (v) => (v == null || v.isEmpty)
-                      ? l10n.editorRequiredFieldError
-                      : null,
-                ),
-                const SizedBox(height: AppSpacing.s12),
-                TextFormField(
-                  controller: newCtrl,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enableIMEPersonalizedLearning: false,
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsNewPasswordLabel,
-                  ),
-                  validator: (v) {
-                    final text = v ?? '';
-                    if (text.length <
-                        PasswordStrengthEvaluator.minMasterPasswordLength) {
-                      return l10n.setupPasswordTooShort(
-                        PasswordStrengthEvaluator.minMasterPasswordLength,
-                      );
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.s12),
-                TextFormField(
-                  controller: confirmCtrl,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enableIMEPersonalizedLearning: false,
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsConfirmNewPasswordLabel,
-                  ),
-                  validator: (v) =>
-                      v != newCtrl.text ? l10n.setupPasswordMismatch : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!(formKey.currentState?.validate() ?? false)) return;
-              final pair = (currentCtrl.text, newCtrl.text);
-              currentCtrl.clear();
-              newCtrl.clear();
-              confirmCtrl.clear();
-              Navigator.of(dialogContext).pop(pair);
-            },
-            child: Text(l10n.actionSave),
-          ),
-        ],
-      ),
+      builder: (dialogContext) => const _ChangeMasterPasswordDialog(),
     );
-    currentCtrl.clear();
-    newCtrl.clear();
-    confirmCtrl.clear();
-    currentCtrl.dispose();
-    newCtrl.dispose();
-    confirmCtrl.dispose();
 
     if (!context.mounted || result == null) return;
 
@@ -843,6 +722,196 @@ class SettingsBackupScreen extends ConsumerWidget {
     }
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.settingsPasswordChangedSnackbar)),
+    );
+  }
+}
+
+class _ExportConfirmPasswordDialog extends StatefulWidget {
+  const _ExportConfirmPasswordDialog();
+
+  @override
+  State<_ExportConfirmPasswordDialog> createState() =>
+      _ExportConfirmPasswordDialogState();
+}
+
+class _ExportConfirmPasswordDialogState
+    extends State<_ExportConfirmPasswordDialog> {
+  final _controller = TextEditingController();
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _controller.clear();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _cancel() {
+    _controller.clear();
+    Navigator.of(context).pop();
+  }
+
+  void _submit() {
+    final value = _controller.text;
+    _controller.clear();
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.settingsExportConfirmTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(l10n.settingsExportConfirmBody),
+          const SizedBox(height: AppSpacing.s16),
+          TextField(
+            controller: _controller,
+            obscureText: _obscurePassword,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: l10n.lockPasswordLabel,
+              suffixIcon: IconButton(
+                tooltip: l10n.setupShowPasswordTooltip,
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _cancel, child: Text(l10n.actionCancel)),
+        FilledButton(onPressed: _submit, child: Text(l10n.actionConfirm)),
+      ],
+    );
+  }
+}
+
+class _ChangeMasterPasswordDialog extends StatefulWidget {
+  const _ChangeMasterPasswordDialog();
+
+  @override
+  State<_ChangeMasterPasswordDialog> createState() =>
+      _ChangeMasterPasswordDialogState();
+}
+
+class _ChangeMasterPasswordDialogState
+    extends State<_ChangeMasterPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _currentCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _clearAll();
+    _currentCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  void _clearAll() {
+    _currentCtrl.clear();
+    _newCtrl.clear();
+    _confirmCtrl.clear();
+  }
+
+  void _cancel() {
+    _clearAll();
+    Navigator.of(context).pop();
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final pair = (_currentCtrl.text, _newCtrl.text);
+    _clearAll();
+    Navigator.of(context).pop(pair);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.settingsChangePasswordTitle),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _currentCtrl,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: l10n.settingsCurrentPasswordLabel,
+                ),
+                validator: (v) => (v == null || v.isEmpty)
+                    ? l10n.editorRequiredFieldError
+                    : null,
+              ),
+              const SizedBox(height: AppSpacing.s12),
+              TextFormField(
+                controller: _newCtrl,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: l10n.settingsNewPasswordLabel,
+                ),
+                validator: (v) {
+                  final text = v ?? '';
+                  if (text.length <
+                      PasswordStrengthEvaluator.minMasterPasswordLength) {
+                    return l10n.setupPasswordTooShort(
+                      PasswordStrengthEvaluator.minMasterPasswordLength,
+                    );
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.s12),
+              TextFormField(
+                controller: _confirmCtrl,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: l10n.settingsConfirmNewPasswordLabel,
+                ),
+                validator: (v) =>
+                    v != _newCtrl.text ? l10n.setupPasswordMismatch : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _cancel, child: Text(l10n.actionCancel)),
+        FilledButton(onPressed: _submit, child: Text(l10n.actionSave)),
+      ],
     );
   }
 }

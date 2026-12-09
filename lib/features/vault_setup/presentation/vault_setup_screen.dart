@@ -56,7 +56,6 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
   }
 
   Future<void> _startFirstLaunchRestore() async {
-    final l10n = AppLocalizations.of(context);
     try {
       final bytes = await ref
           .read(externalPickerInFlightProvider.notifier)
@@ -65,7 +64,7 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
           );
       if (!mounted || bytes == null) return;
 
-      final password = await _promptBackupPassword(context, l10n);
+      final password = await _promptBackupPassword(context);
       if (!mounted || password == null || password.isEmpty) return;
 
       final failure = await ref
@@ -87,47 +86,11 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
     }
   }
 
-  Future<String?> _promptBackupPassword(
-    BuildContext context,
-    AppLocalizations l10n,
-  ) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.settingsImportPasswordTitle),
-        content: TextField(
-          key: const Key('setup_restore_password_field'),
-          controller: controller,
-          obscureText: true,
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          enableIMEPersonalizedLearning: false,
-          decoration: InputDecoration(
-            labelText: l10n.settingsImportPasswordLabel,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              final text = controller.text;
-              controller.clear();
-              Navigator.of(dialogContext).pop(text);
-            },
-            child: Text(l10n.actionContinue),
-          ),
-        ],
-      ),
-    );
-    controller.clear();
-    controller.dispose();
-    return result;
-  }
+  Future<String?> _promptBackupPassword(BuildContext context) =>
+      showDialog<String>(
+        context: context,
+        builder: (dialogContext) => const _SetupRestorePasswordDialog(),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -349,6 +312,74 @@ class _VaultSetupScreenState extends ConsumerState<VaultSetupScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SetupRestorePasswordDialog extends StatefulWidget {
+  const _SetupRestorePasswordDialog();
+
+  @override
+  State<_SetupRestorePasswordDialog> createState() =>
+      _SetupRestorePasswordDialogState();
+}
+
+class _SetupRestorePasswordDialogState
+    extends State<_SetupRestorePasswordDialog> {
+  final _controller = TextEditingController();
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _controller.clear();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _cancel() {
+    _controller.clear();
+    Navigator.of(context).pop();
+  }
+
+  void _submit() {
+    final value = _controller.text;
+    _controller.clear();
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.settingsImportPasswordTitle),
+      content: TextField(
+        key: const Key('setup_restore_password_field'),
+        controller: _controller,
+        obscureText: _obscurePassword,
+        autofocus: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          labelText: l10n.settingsImportPasswordLabel,
+          suffixIcon: IconButton(
+            tooltip: l10n.setupShowPasswordTooltip,
+            onPressed: () =>
+                setState(() => _obscurePassword = !_obscurePassword),
+            icon: Icon(
+              _obscurePassword
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _cancel, child: Text(l10n.actionCancel)),
+        FilledButton(onPressed: _submit, child: Text(l10n.actionContinue)),
+      ],
     );
   }
 }

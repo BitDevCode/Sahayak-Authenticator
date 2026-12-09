@@ -108,42 +108,79 @@ abstract final class RestoreBackupWizard {
     required BuildContext context,
     required String title,
     required String label,
-  }) async {
+  }) => showDialog<String>(
+    context: context,
+    builder: (dialogContext) =>
+        _RestorePasswordDialog(title: title, label: label),
+  );
+}
+
+class _RestorePasswordDialog extends StatefulWidget {
+  const _RestorePasswordDialog({required this.title, required this.label});
+
+  final String title;
+  final String label;
+
+  @override
+  State<_RestorePasswordDialog> createState() => _RestorePasswordDialogState();
+}
+
+class _RestorePasswordDialogState extends State<_RestorePasswordDialog> {
+  final _controller = TextEditingController();
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _controller.clear();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _cancel() {
+    _controller.clear();
+    Navigator.of(context).pop();
+  }
+
+  void _submit() {
+    final value = _controller.text;
+    _controller.clear();
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          key: const Key('restore_backup_password_field'),
-          controller: controller,
-          obscureText: true,
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          enableIMEPersonalizedLearning: false,
-          decoration: InputDecoration(labelText: label),
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const Key('restore_backup_password_field'),
+        controller: _controller,
+        obscureText: _obscurePassword,
+        autofocus: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          labelText: widget.label,
+          suffixIcon: IconButton(
+            tooltip: l10n.setupShowPasswordTooltip,
+            onPressed: () =>
+                setState(() => _obscurePassword = !_obscurePassword),
+            icon: Icon(
+              _obscurePassword
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text;
-              controller.clear();
-              Navigator.of(dialogContext).pop(value);
-            },
-            child: Text(l10n.actionContinue),
-          ),
-        ],
       ),
+      actions: [
+        TextButton(onPressed: _cancel, child: Text(l10n.actionCancel)),
+        FilledButton(onPressed: _submit, child: Text(l10n.actionContinue)),
+      ],
     );
-    controller.clear();
-    controller.dispose();
-    return result;
   }
 }
 
