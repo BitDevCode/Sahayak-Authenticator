@@ -9,7 +9,7 @@ use sahayak_core::vault::model::{
     AccountSummary, LiveOtp, ManualAccountInput, UpdateAccountMetadataInput, VaultStatus,
 };
 use uuid::Uuid;
-use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+use zeroize::Zeroizing;
 
 /// Supported OTP protocol types across the FFI boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,24 +154,16 @@ impl From<VaultStatus> for VaultStatusDto {
 ///
 /// Dart clears its input controller immediately after submission; Rust moves
 /// `secret_base32` straight into a `Zeroizing<String>` buffer.
-#[derive(Clone, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AddAccountInputDto {
-    #[zeroize(skip)]
     pub issuer: String,
-    #[zeroize(skip)]
     pub account_name: String,
     pub secret_base32: String,
-    #[zeroize(skip)]
     pub otp_type: OtpTypeDto,
-    #[zeroize(skip)]
     pub algorithm: HashAlgorithmDto,
-    #[zeroize(skip)]
     pub digits: u8,
-    #[zeroize(skip)]
     pub period: u32,
-    #[zeroize(skip)]
     pub counter: u64,
-    #[zeroize(skip)]
     pub tags: Vec<String>,
 }
 
@@ -192,17 +184,17 @@ impl fmt::Debug for AddAccountInputDto {
 }
 
 impl From<AddAccountInputDto> for ManualAccountInput {
-    fn from(mut value: AddAccountInputDto) -> Self {
+    fn from(value: AddAccountInputDto) -> Self {
         Self {
-            issuer: core::mem::take(&mut value.issuer),
-            account_name: core::mem::take(&mut value.account_name),
-            secret_base32: Zeroizing::new(core::mem::take(&mut value.secret_base32)),
+            issuer: value.issuer,
+            account_name: value.account_name,
+            secret_base32: Zeroizing::new(value.secret_base32),
             otp_type: value.otp_type.into(),
             algorithm: value.algorithm.into(),
             digits: value.digits,
             period: value.period,
             counter: value.counter,
-            tags: core::mem::take(&mut value.tags),
+            tags: value.tags,
         }
     }
 }

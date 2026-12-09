@@ -376,7 +376,7 @@ pub extern "system" fn Java_io_github_bitdevcode_sahayak_RustBioJni_nativeReadBi
 
         obj.into_raw()
     }))
-    .unwrap_or_else(|_| std::ptr::null_mut())
+    .unwrap_or(std::ptr::null_mut())
 }
 
 /// Enrolls or replaces the biometric slot on an unlocked vault, immediately re-sealing the

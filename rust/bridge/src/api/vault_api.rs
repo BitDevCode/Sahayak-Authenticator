@@ -177,7 +177,18 @@ pub fn add_account_manual(
     input: AddAccountInputDto,
     now_unix_s: i64,
 ) -> Result<AccountSummaryDto, BridgeErrorDto> {
-    let core_input = ManualAccountInput::from(input);
+    let secret_base32 = Zeroizing::new(input.secret_base32);
+    let core_input = ManualAccountInput {
+        issuer: input.issuer,
+        account_name: input.account_name,
+        secret_base32,
+        otp_type: input.otp_type.into(),
+        algorithm: input.algorithm.into(),
+        digits: input.digits,
+        period: input.period,
+        counter: input.counter,
+        tags: input.tags,
+    };
     let summary = with_vault_service(|svc| {
         svc.add_account_manual(Path::new(&vault_path), &core_input, now_unix_s)
     })?;
