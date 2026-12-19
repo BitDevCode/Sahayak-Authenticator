@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahayak/app/sahayak_app.dart';
@@ -1088,6 +1089,156 @@ void main() {
       await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
       await tester.pumpAndSettle();
       expectHardenedSecretField(const Key('editor_secret_field'));
+    },
+  );
+
+  testWidgets(
+    'UI polish renders deterministic avatars, <=5s expiring state, compact FAB when non-empty, lock trust footer, and tap-only Base32 paste normalization',
+    (tester) async {
+      // 1. Lock Screen shows offline trust footer and biometrics-first FilledButton.
+      final lockBridge = FakeVaultBridgeClient(
+        exists: true,
+        biometricSlotPresent: true,
+      );
+      final lockSecurity = FakeAndroidSecurityChannel();
+      await pumpApp(tester, bridge: lockBridge, security: lockSecurity);
+      expect(find.text('Offline vault · Zero network'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(
+          find.byKey(const Key('lock_biometric_button')),
+        ),
+        isA<FilledButton>(),
+      );
+      expect(
+        tester.widget<FilledButton>(find.byKey(const Key('lock_unlock_button'))),
+        isA<FilledButton>(),
+      );
+
+      // 2. Empty Vault Home uses extended FAB; populated Vault Home collapses FAB,
+      // renders deterministic distinct issuer avatar colors, masked pill, and 5s expiring state.
+      final emptyBridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      await pumpApp(tester, bridge: emptyBridge, security: lockSecurity);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('home_add_account_fab')),
+          matching: find.text('Add account'),
+        ),
+        findsOneWidget,
+      );
+
+      final homeBridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-gh',
+            issuer: 'GitHub',
+            accountName: 'dev@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+          AccountSummary(
+            id: 'acc-pm',
+            issuer: 'Proton',
+            accountName: 'mail@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+        initialLiveOtps: const {
+          'acc-gh': LiveOtp(
+            accountId: 'acc-gh',
+            formattedCode: '482 910',
+            rawCode: '482910',
+            periodSeconds: 30,
+            remainingSeconds: 5,
+            progress: 5 / 30,
+            isExpiringSoon: false,
+          ),
+          'acc-pm': LiveOtp(
+            accountId: 'acc-pm',
+            formattedCode: '123 456',
+            rawCode: '123456',
+            periodSeconds: 30,
+            remainingSeconds: 20,
+            progress: 20 / 30,
+            isExpiringSoon: false,
+          ),
+        },
+      );
+      await pumpApp(
+        tester,
+        bridge: homeBridge,
+        security: lockSecurity,
+        initialPrefs: const {'sahayak_pref_privacy_mask': true},
+      );
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('home_add_account_fab')),
+          matching: find.text('Add account'),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('otp_masked_pill_acc-gh')), findsOneWidget);
+      expect(
+        tester
+            .widget<OtpCountdownRing>(
+              find.byKey(const Key('countdown_ring_acc-gh')),
+            )
+            .isExpiringSoon,
+        isTrue,
+      );
+
+      final ghBadge = tester.widget<DecoratedBox>(
+        find.byKey(const Key('account_monogram_acc-gh')),
+      );
+      final pmBadge = tester.widget<DecoratedBox>(
+        find.byKey(const Key('account_monogram_acc-pm')),
+      );
+      expect(
+        (ghBadge.decoration as BoxDecoration).color,
+        isNot(equals((pmBadge.decoration as BoxDecoration).color)),
+      );
+
+      // 3. Tap-only Paste button strips spaces/hyphens and uppercases Base32 input.
+      await Clipboard.setData(const ClipboardData(text: 'jbsw y3dp-ehpk 3pxp'));
+      await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
+      await tester.pumpAndSettle();
+
+      // Secret field remains empty until the user explicitly taps Paste.
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const Key('editor_secret_field')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+
+      await tester.tap(find.byKey(const Key('editor_paste_secret_button')));
+      await tester.pump();
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const Key('editor_secret_field')))
+            .controller!
+            .text,
+        'JBSWY3DPEHPK3PXP',
+      );
+      expect(find.text('Valid Base32 secret'), findsOneWidget);
     },
   );
 }

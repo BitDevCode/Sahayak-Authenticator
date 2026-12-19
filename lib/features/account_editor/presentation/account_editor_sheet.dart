@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
@@ -72,6 +73,22 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     _periodController.dispose();
     _counterController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pasteSecretFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
+    final raw = data?.text;
+    if (raw == null) return;
+    final normalized = _normalizeBase32Input(raw);
+    if (normalized.isEmpty) return;
+    _secretController.value = TextEditingValue(
+      text: normalized,
+      selection: TextSelection.collapsed(offset: normalized.length),
+    );
+    ref
+        .read(accountEditorControllerProvider.notifier)
+        .validateBase32Live(normalized);
   }
 
   List<String> _parseTags(String raw) => raw
@@ -180,6 +197,45 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     );
   }
 
+  InputDecoration _filledDecoration(
+    ColorScheme colorScheme, {
+    required String labelText,
+    required IconData prefixIcon,
+    String? hintText,
+    String? helperText,
+    TextStyle? helperStyle,
+    Widget? suffixIcon,
+  }) {
+    final restBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    );
+    final focusedBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+    );
+    final errorBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colorScheme.error, width: 1.5),
+    );
+
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      helperText: helperText,
+      helperStyle: helperStyle,
+      filled: true,
+      fillColor: colorScheme.surfaceContainerHigh,
+      border: restBorder,
+      enabledBorder: restBorder,
+      focusedBorder: focusedBorder,
+      errorBorder: errorBorder,
+      focusedErrorBorder: errorBorder,
+      prefixIcon: Icon(prefixIcon),
+      suffixIcon: suffixIcon,
+    );
+  }
+
   Widget _buildManualOrEditForm({
     required BuildContext context,
     required AppLocalizations l10n,
@@ -199,9 +255,11 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             controller: _issuerController,
             enabled: !editorState.isSubmitting,
             textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
+            decoration: _filledDecoration(
+              colorScheme,
               labelText: l10n.editorIssuerLabel,
               hintText: l10n.editorIssuerHint,
+              prefixIcon: Icons.business_outlined,
             ),
             validator: (value) => (value == null || value.trim().isEmpty)
                 ? l10n.editorRequiredFieldError
@@ -213,9 +271,11 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             controller: _accountNameController,
             enabled: !editorState.isSubmitting,
             textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
+            decoration: _filledDecoration(
+              colorScheme,
               labelText: l10n.editorAccountNameLabel,
               hintText: l10n.editorAccountNameHint,
+              prefixIcon: Icons.alternate_email,
             ),
             validator: (value) => (value == null || value.trim().isEmpty)
                 ? l10n.editorRequiredFieldError
@@ -231,14 +291,26 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
               enableSuggestions: false,
               enableIMEPersonalizedLearning: false,
               textCapitalization: TextCapitalization.characters,
+              style: (theme.textTheme.bodyLarge ?? const TextStyle()).copyWith(
+                fontFamily: 'monospace',
+                fontFamilyFallback: const [
+                  'Roboto Mono',
+                  'JetBrains Mono',
+                  'monospace',
+                ],
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              inputFormatters: [_Base32InputFormatter()],
               onChanged: (value) {
                 ref
                     .read(accountEditorControllerProvider.notifier)
                     .validateBase32Live(value);
               },
-              decoration: InputDecoration(
+              decoration: _filledDecoration(
+                colorScheme,
                 labelText: l10n.editorSecretLabel,
                 hintText: l10n.editorSecretHint,
+                prefixIcon: Icons.key_outlined,
                 helperText: secretValid == null
                     ? null
                     : (secretValid
@@ -251,14 +323,26 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
                             ? colorScheme.primary
                             : colorScheme.error,
                       ),
-                suffixIcon: secretValid == null
-                    ? null
-                    : Icon(
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (secretValid != null)
+                      Icon(
                         secretValid ? Icons.check_circle : Icons.error_outline,
                         color: secretValid
                             ? colorScheme.primary
                             : colorScheme.error,
                       ),
+                    IconButton(
+                      key: const Key('editor_paste_secret_button'),
+                      tooltip: l10n.editorPasteSecretTooltip,
+                      onPressed: editorState.isSubmitting
+                          ? null
+                          : _pasteSecretFromClipboard,
+                      icon: const Icon(Icons.content_paste_outlined),
+                    ),
+                  ],
+                ),
               ),
               validator: (value) {
                 final text = value?.trim() ?? '';
@@ -276,9 +360,11 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             key: const Key('editor_tags_field'),
             controller: _tagsController,
             enabled: !editorState.isSubmitting,
-            decoration: InputDecoration(
+            decoration: _filledDecoration(
+              colorScheme,
               labelText: l10n.editorTagsLabel,
               hintText: l10n.editorTagsHint,
+              prefixIcon: Icons.label_outline,
             ),
           ),
           if (!_isEditing) ...[
@@ -400,6 +486,30 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+String _normalizeBase32Input(String raw) =>
+    raw.replaceAll(RegExp(r'[\s-]+'), '').toUpperCase();
+
+final class _Base32InputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final normalized = _normalizeBase32Input(newValue.text);
+    final selectionEnd = newValue.selection.extentOffset.clamp(
+      0,
+      newValue.text.length,
+    );
+    final prefixNormalized = _normalizeBase32Input(
+      newValue.text.substring(0, selectionEnd),
+    );
+    return TextEditingValue(
+      text: normalized,
+      selection: TextSelection.collapsed(offset: prefixNormalized.length),
     );
   }
 }

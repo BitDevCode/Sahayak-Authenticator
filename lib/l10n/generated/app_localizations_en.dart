@@ -166,6 +166,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lockOfflineTrustFooter => 'Offline vault · Zero network';
+
+  @override
   String get homeSearchHint => 'Search issuer, account, or tag';
 
   @override
@@ -329,6 +332,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editorSecretInvalidHelper =>
       'Enter a valid RFC 4648 Base32 secret (A–Z, 2–7)';
+
+  @override
+  String get editorPasteSecretTooltip => 'Paste secret key';
 
   @override
   String get editorTagsLabel => 'Tags (comma-separated)';

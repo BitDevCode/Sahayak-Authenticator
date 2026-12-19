@@ -65,6 +65,10 @@ class AccountOtpCard extends StatelessWidget {
     final cardPadding = compact ? AppSpacing.s12 : AppSpacing.s16;
     final badgeSize = compact ? 36.0 : 40.0;
     final monogram = issuerMonogram(account.issuer, account.accountName);
+    final avatarTone = _issuerAvatarTone(
+      account.issuer,
+      brightness: theme.brightness,
+    );
     final isAmoled = colorScheme.surface == Colors.black;
 
     return Semantics(
@@ -100,14 +104,14 @@ class AccountOtpCard extends StatelessWidget {
                         child: DecoratedBox(
                           key: Key('account_monogram_${account.id}'),
                           decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer,
+                            color: avatarTone.background,
                             shape: BoxShape.circle,
                           ),
                           child: Center(
                             child: Text(
                               monogram,
                               style: theme.textTheme.labelLarge?.copyWith(
-                                color: colorScheme.onPrimaryContainer,
+                                color: avatarTone.foreground,
                                 fontWeight: FontWeight.w700,
                               ),
                               maxLines: 1,
@@ -149,7 +153,7 @@ class AccountOtpCard extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: AppSpacing.s4),
+                            const SizedBox(height: 2),
                             Text(
                               account.accountName,
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -337,7 +341,7 @@ class _LiveTotpCountdownBadge extends ConsumerWidget {
   }
 }
 
-/// Rebuilds only when the `< 5s` expiring-soon color flag actually flips.
+/// Rebuilds only when the `<= 5s` expiring-soon color flag actually flips.
 class _OtpCodeDisplay extends ConsumerWidget {
   const _OtpCodeDisplay({
     required this.accountId,
@@ -383,17 +387,37 @@ class _OtpCodeDisplay extends ConsumerWidget {
         context,
         expiringSoon: expiringSoon,
         compact: compact,
+        isMasked: isMasked,
       ),
     );
+
+    final animatedCode = _AnimatedOtpCodeText(
+      displayedCode: displayedCode,
+      animateCodeChange: animateCodeChange,
+      child: codeText,
+    );
+
+    final content = isMasked
+        ? DecoratedBox(
+            key: Key('otp_masked_pill_$accountId'),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s12,
+                vertical: AppSpacing.s4,
+              ),
+              child: animatedCode,
+            ),
+          )
+        : animatedCode;
 
     return FittedBox(
       alignment: Alignment.centerLeft,
       fit: BoxFit.scaleDown,
-      child: _AnimatedOtpCodeText(
-        displayedCode: displayedCode,
-        animateCodeChange: animateCodeChange,
-        child: codeText,
-      ),
+      child: content,
     );
   }
 }
@@ -470,4 +494,103 @@ class _AnimatedOtpCodeTextState extends State<_AnimatedOtpCodeText>
       child: SlideTransition(position: _slide, child: widget.child),
     );
   }
+}
+
+@immutable
+final class _IssuerAvatarTone {
+  const _IssuerAvatarTone({
+    required this.background,
+    required this.foreground,
+  });
+
+  final Color background;
+  final Color foreground;
+}
+
+const List<_IssuerAvatarTone> _lightAvatarPalette = [
+  _IssuerAvatarTone(
+    background: Color(0xFFDFE6FF),
+    foreground: Color(0xFF1E3269),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFFD5F1EE),
+    foreground: Color(0xFF0F4C47),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFFD8F3DF),
+    foreground: Color(0xFF144D28),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFFFAE8C8),
+    foreground: Color(0xFF543809),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFFFBDCD6),
+    foreground: Color(0xFF64221B),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFFF2DCF5),
+    foreground: Color(0xFF531F5C),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFFD8EBFF),
+    foreground: Color(0xFF123C66),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFFE8E1FF),
+    foreground: Color(0xFF322368),
+  ),
+];
+
+const List<_IssuerAvatarTone> _darkAvatarPalette = [
+  _IssuerAvatarTone(
+    background: Color(0xFF243154),
+    foreground: Color(0xFFDCE4FF),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFF193D3A),
+    foreground: Color(0xFFCCEEEC),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFF1B3D27),
+    foreground: Color(0xFFD0EED8),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFF443217),
+    foreground: Color(0xFFF8E0B4),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFF4A231F),
+    foreground: Color(0xFFFBD5CE),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFF3E2144),
+    foreground: Color(0xFFF0D5F4),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFF1B344D),
+    foreground: Color(0xFFD2E7FF),
+  ),
+  _IssuerAvatarTone(
+    background: Color(0xFF2E264F),
+    foreground: Color(0xFFE4DCFF),
+  ),
+];
+
+/// Deterministic cross-run FNV-1a hash mapping `issuer.trim().toLowerCase()`
+/// to an 8-hue tonal avatar pair calibrated for Light, Dark, and AMOLED Black.
+_IssuerAvatarTone _issuerAvatarTone(
+  String issuer, {
+  required Brightness brightness,
+}) {
+  final normalized = issuer.trim().toLowerCase();
+  var hash = 0x811C9DC5;
+  for (final unit in normalized.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0xFFFFFFFF;
+  }
+  final palette = brightness == Brightness.dark
+      ? _darkAvatarPalette
+      : _lightAvatarPalette;
+  return palette[hash % palette.length];
 }

@@ -54,20 +54,24 @@ abstract final class AppTheme {
     BuildContext context, {
     required bool expiringSoon,
     bool compact = false,
+    bool isMasked = false,
   }) {
     final theme = Theme.of(context);
     final base = compact
         ? theme.textTheme.headlineSmall
         : theme.textTheme.headlineMedium;
+    final color = isMasked
+        ? theme.colorScheme.onSurfaceVariant
+        : (expiringSoon
+              ? theme.colorScheme.error
+              : theme.colorScheme.onSurface);
     return (base ?? const TextStyle(fontSize: 28)).copyWith(
       fontFamily: 'monospace',
       fontFamilyFallback: const ['Roboto Mono', 'JetBrains Mono', 'monospace'],
-      fontWeight: FontWeight.w700,
-      letterSpacing: 1.5,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 1.2,
       fontFeatures: const [FontFeature.tabularFigures()],
-      color: expiringSoon
-          ? theme.colorScheme.error
-          : theme.colorScheme.onSurface,
+      color: color,
     );
   }
 

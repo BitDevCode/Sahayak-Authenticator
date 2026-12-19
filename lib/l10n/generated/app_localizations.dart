@@ -379,6 +379,12 @@ abstract class AppLocalizations {
   /// **'Incorrect master password ({count} failed attempts).'**
   String lockFailedAttemptsHint(int count);
 
+  /// No description provided for @lockOfflineTrustFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline vault · Zero network'**
+  String get lockOfflineTrustFooter;
+
   /// No description provided for @homeSearchHint.
   ///
   /// In en, this message translates to:
@@ -660,6 +666,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a valid RFC 4648 Base32 secret (A–Z, 2–7)'**
   String get editorSecretInvalidHelper;
+
+  /// No description provided for @editorPasteSecretTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste secret key'**
+  String get editorPasteSecretTooltip;
 
   /// No description provided for @editorTagsLabel.
   ///

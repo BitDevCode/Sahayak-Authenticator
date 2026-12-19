@@ -81,6 +81,7 @@
       }
     }
   },
+  "lockOfflineTrustFooter": "Offline vault · Zero network",
 
   "homeSearchHint": "Search issuer, account, or tag",
   "homeClearSearchTooltip": "Clear search",
@@ -198,6 +199,7 @@
   "editorSecretHint": "JBSW Y3DP EHPK 3PXP",
   "editorSecretValidHelper": "Valid Base32 secret",
   "editorSecretInvalidHelper": "Enter a valid RFC 4648 Base32 secret (A–Z, 2–7)",
+  "editorPasteSecretTooltip": "Paste secret key",
   "editorTagsLabel": "Tags (comma-separated)",
   "editorTagsHint": "Work, Finance, Recovery",
   "editorAdvancedToggle": "Advanced OTP parameters",

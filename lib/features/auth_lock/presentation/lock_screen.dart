@@ -104,204 +104,291 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final isLockedOut = session.isLockedOut;
     final isBusy = session.isBusy;
 
-    return Center(
-      child: SingleChildScrollView(
+    final unlockButtonIcon = isBusy
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.lock_open_outlined);
+    final unlockButtonLabel = Text(
+      isBusy ? l10n.lockUnlockingButton : l10n.lockUnlockButton,
+    );
+    final lastFailure = session.lastFailure;
+    final failureBannerText = lastFailure == null
+        ? null
+        : (lastFailure is AuthenticationFailedFailure &&
+                  session.failedAttempts > 0
+              ? l10n.lockFailedAttemptsHint(session.failedAttempts)
+              : lastFailure.localizedMessage(l10n));
+
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.s24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  width: AppSpacing.s64,
-                  height: AppSpacing.s64,
-                  decoration: BoxDecoration(
-                    color: isLockedOut
-                        ? colorScheme.errorContainer
-                        : colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
-                  ),
-                  child: Icon(
-                    isLockedOut ? Icons.timer_off_outlined : Icons.lock_outline,
-                    size: AppSpacing.s32,
-                    color: isLockedOut
-                        ? colorScheme.onErrorContainer
-                        : colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s24),
-              Text(l10n.lockTitle, style: theme.textTheme.headlineMedium),
-              const SizedBox(height: AppSpacing.s8),
-              Text(
-                l10n.lockSubtitle,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s24),
-              if (session.biometricKeyInvalidated) ...[
-                Card(
-                  key: const Key('lock_key_invalidated_banner'),
-                  color: colorScheme.tertiaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.s16),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.fingerprint,
-                          color: colorScheme.onTertiaryContainer,
-                        ),
-                        const SizedBox(width: AppSpacing.s12),
-                        Expanded(
-                          child: Text(
-                            l10n.lockKeyInvalidatedBanner,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onTertiaryContainer,
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - AppSpacing.s48).clamp(
+              0.0,
+              double.infinity,
+            ),
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox.shrink(),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: AppSpacing.s64,
+                          height: AppSpacing.s64,
+                          decoration: BoxDecoration(
+                            color: isLockedOut
+                                ? colorScheme.errorContainer
+                                : colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.radiusCard,
                             ),
                           ),
+                          child: Center(
+                            child: isLockedOut
+                                ? Icon(
+                                    Icons.timer_off_outlined,
+                                    size: AppSpacing.s32,
+                                    color: colorScheme.onErrorContainer,
+                                  )
+                                : SizedBox.square(
+                                    dimension: AppSpacing.s32,
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.shield_outlined,
+                                          size: AppSpacing.s32,
+                                          color: colorScheme.onPrimaryContainer,
+                                        ),
+                                        Icon(
+                                          Icons.lock,
+                                          size: 13,
+                                          color: colorScheme.onPrimaryContainer,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s16),
-              ],
-              if (isLockedOut) ...[
-                Card(
-                  key: const Key('lock_lockout_banner'),
-                  color: colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.s16),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.gpp_maybe_outlined,
-                          color: colorScheme.onErrorContainer,
+                      ),
+                      const SizedBox(height: AppSpacing.s16),
+                      Text(
+                        l10n.lockTitle,
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.s8),
+                      Text(
+                        l10n.lockSubtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: AppSpacing.s12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.lockoutBannerTitle,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: colorScheme.onErrorContainer,
+                      ),
+                      const SizedBox(height: AppSpacing.s24),
+                      if (session.biometricKeyInvalidated) ...[
+                        Card(
+                          key: const Key('lock_key_invalidated_banner'),
+                          color: colorScheme.tertiaryContainer,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.s16),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.fingerprint,
+                                  color: colorScheme.onTertiaryContainer,
                                 ),
-                              ),
-                              const SizedBox(height: AppSpacing.s4),
-                              Text(
-                                l10n.lockoutBannerMessage(
-                                  formatBackoffDuration(
-                                    session.lockoutRemainingSeconds,
+                                const SizedBox(width: AppSpacing.s12),
+                                Expanded(
+                                  child: Text(
+                                    l10n.lockKeyInvalidatedBanner,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme.onTertiaryContainer,
+                                    ),
                                   ),
                                 ),
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onErrorContainer,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s16),
-              ] else if (session.lastFailure != null) ...[
-                Card(
-                  key: const Key('lock_error_banner'),
-                  color: colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.s12),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          color: colorScheme.onErrorContainer,
-                        ),
-                        const SizedBox(width: AppSpacing.s12),
-                        Expanded(
-                          child: Text(
-                            session.lastFailure
-                                        is AuthenticationFailedFailure &&
-                                    session.failedAttempts > 0
-                                ? l10n.lockFailedAttemptsHint(
-                                    session.failedAttempts,
-                                  )
-                                : session.lastFailure!.localizedMessage(l10n),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onErrorContainer,
+                              ],
                             ),
                           ),
                         ),
+                        const SizedBox(height: AppSpacing.s16),
+                      ],
+                      if (isLockedOut) ...[
+                        Card(
+                          key: const Key('lock_lockout_banner'),
+                          color: colorScheme.errorContainer,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.s16),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.gpp_maybe_outlined,
+                                  color: colorScheme.onErrorContainer,
+                                ),
+                                const SizedBox(width: AppSpacing.s12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n.lockoutBannerTitle,
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                              color:
+                                                  colorScheme.onErrorContainer,
+                                            ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.s4),
+                                      Text(
+                                        l10n.lockoutBannerMessage(
+                                          formatBackoffDuration(
+                                            session.lockoutRemainingSeconds,
+                                          ),
+                                        ),
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color:
+                                                  colorScheme.onErrorContainer,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.s16),
+                      ] else if (failureBannerText != null) ...[
+                        Card(
+                          key: const Key('lock_error_banner'),
+                          color: colorScheme.errorContainer,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.s12),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.error_outline,
+                                  color: colorScheme.onErrorContainer,
+                                ),
+                                const SizedBox(width: AppSpacing.s12),
+                                Expanded(
+                                  child: Text(
+                                    failureBannerText,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme.onErrorContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.s16),
+                      ],
+                      if (session.canUseBiometrics) ...[
+                        FilledButton.icon(
+                          key: const Key('lock_biometric_button'),
+                          onPressed: isBusy ? null : _triggerBiometricUnlock,
+                          icon: const Icon(Icons.fingerprint),
+                          label: Text(l10n.lockBiometricButton),
+                        ),
+                        const SizedBox(height: AppSpacing.s16),
+                      ],
+                      TextField(
+                        key: const Key('lock_password_field'),
+                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        enabled: !isBusy && !isLockedOut,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        enableIMEPersonalizedLearning: false,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _submitPassword(),
+                        decoration: InputDecoration(
+                          labelText: l10n.lockPasswordLabel,
+                          prefixIcon: const Icon(Icons.key_outlined),
+                          suffixIcon: IconButton(
+                            tooltip: l10n.setupShowPasswordTooltip,
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.s16),
+                      if (session.canUseBiometrics)
+                        FilledButton.tonalIcon(
+                          key: const Key('lock_unlock_button'),
+                          onPressed: (isBusy || isLockedOut)
+                              ? null
+                              : _submitPassword,
+                          icon: unlockButtonIcon,
+                          label: unlockButtonLabel,
+                        )
+                      else
+                        FilledButton.icon(
+                          key: const Key('lock_unlock_button'),
+                          onPressed: (isBusy || isLockedOut)
+                              ? null
+                              : _submitPassword,
+                          icon: unlockButtonIcon,
+                          label: unlockButtonLabel,
+                        ),
+                      if (isBusy) ...[
+                        const SizedBox(height: AppSpacing.s12),
+                        const LinearProgressIndicator(
+                          key: Key('lock_busy_progress_indicator'),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.verified_user_outlined,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.s8),
+                        Flexible(
+                          child: Text(
+                            l10n.lockOfflineTrustFooter,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.s16),
-              ],
-              TextField(
-                key: const Key('lock_password_field'),
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                enabled: !isBusy && !isLockedOut,
-                autocorrect: false,
-                enableSuggestions: false,
-                enableIMEPersonalizedLearning: false,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submitPassword(),
-                decoration: InputDecoration(
-                  labelText: l10n.lockPasswordLabel,
-                  prefixIcon: const Icon(Icons.key_outlined),
-                  suffixIcon: IconButton(
-                    tooltip: l10n.setupShowPasswordTooltip,
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                  ),
-                ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.s16),
-              FilledButton.icon(
-                key: const Key('lock_unlock_button'),
-                onPressed: (isBusy || isLockedOut) ? null : _submitPassword,
-                icon: isBusy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.lock_open_outlined),
-                label: Text(
-                  isBusy ? l10n.lockUnlockingButton : l10n.lockUnlockButton,
-                ),
-              ),
-              if (isBusy) ...[
-                const SizedBox(height: AppSpacing.s12),
-                const LinearProgressIndicator(
-                  key: Key('lock_busy_progress_indicator'),
-                ),
-              ],
-              if (session.canUseBiometrics) ...[
-                const SizedBox(height: AppSpacing.s12),
-                OutlinedButton.icon(
-                  key: const Key('lock_biometric_button'),
-                  onPressed: isBusy ? null : _triggerBiometricUnlock,
-                  icon: const Icon(Icons.fingerprint),
-                  label: Text(l10n.lockBiometricButton),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

@@ -80,7 +80,9 @@ TotpCountdownSnapshot computeTotpCountdown({
     return TotpCountdownSnapshot(
       remainingSeconds: liveOtp.remainingSeconds,
       progress: liveOtp.progress.clamp(0.0, 1.0),
-      isExpiringSoon: liveOtp.isExpiringSoon,
+      isExpiringSoon:
+          liveOtp.isExpiringSoon ||
+          (liveOtp.remainingSeconds > 0 && liveOtp.remainingSeconds <= 5),
     );
   }
 
@@ -96,7 +98,7 @@ TotpCountdownSnapshot computeTotpCountdown({
   return TotpCountdownSnapshot(
     remainingSeconds: clampedRemaining,
     progress: (clampedRemaining / period).clamp(0.0, 1.0),
-    isExpiringSoon: clampedRemaining < 5,
+    isExpiringSoon: clampedRemaining <= 5,
   );
 }
 

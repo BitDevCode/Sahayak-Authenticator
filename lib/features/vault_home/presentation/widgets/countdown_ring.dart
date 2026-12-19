@@ -6,7 +6,7 @@ import 'package:sahayak/l10n/generated/app_localizations.dart';
 
 /// CustomPainter 30-second (or custom period) TOTP countdown ring.
 ///
-/// Switches cleanly to `colorScheme.error` when `< 5s` remain (`isExpiringSoon`).
+/// Switches cleanly to `colorScheme.error` when `<= 5s` remain (`isExpiringSoon`).
 class OtpCountdownRing extends StatelessWidget {
   const OtpCountdownRing({
     required this.remainingSeconds,

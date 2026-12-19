@@ -183,7 +183,20 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
 
   Future<void> _lockVaultNow() => lockAndPurgeWithRef(ref);
 
-  Widget _buildSearchField(AppLocalizations l10n, String searchQuery) {
+  Widget _buildSearchField(
+    AppLocalizations l10n,
+    ColorScheme colorScheme,
+    String searchQuery,
+  ) {
+    final restBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(28),
+      borderSide: BorderSide.none,
+    );
+    final focusedBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(28),
+      borderSide: BorderSide(color: colorScheme.primary),
+    );
+
     return TextField(
       key: const Key('home_search_field'),
       controller: _searchController,
@@ -191,6 +204,11 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
           ref.read(searchQueryProvider.notifier).setQuery(value),
       decoration: InputDecoration(
         hintText: l10n.homeSearchHint,
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHigh,
+        border: restBorder,
+        enabledBorder: restBorder,
+        focusedBorder: focusedBorder,
         prefixIcon: const Icon(Icons.search),
         suffixIcon: searchQuery.isEmpty
             ? null
@@ -220,6 +238,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
     final compact = prefs.cardDensity == CardDensity.compact;
     final isBottomSearch = prefs.searchBarPosition == SearchBarPosition.bottom;
     final hasLoadedData = homeAsync.hasValue;
+    final hasAccounts = homeAsync.value?.items.isNotEmpty ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -250,33 +269,34 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('home_add_account_fab'),
-        onPressed: _openAddScanner,
-        icon: const Icon(Icons.add),
-        label: Text(l10n.actionAddAccount),
-      ),
+      floatingActionButton: hasAccounts
+          ? FloatingActionButton(
+              key: const Key('home_add_account_fab'),
+              tooltip: l10n.actionAddAccount,
+              onPressed: _openAddScanner,
+              child: const Icon(Icons.add),
+            )
+          : FloatingActionButton.extended(
+              key: const Key('home_add_account_fab'),
+              tooltip: l10n.actionAddAccount,
+              onPressed: _openAddScanner,
+              icon: const Icon(Icons.add),
+              label: Text(l10n.actionAddAccount),
+            ),
       bottomNavigationBar: isBottomSearch && hasLoadedData
           ? Material(
               key: const Key('home_bottom_search_dock'),
               color: colorScheme.surfaceContainerLow,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: colorScheme.outlineVariant),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16,
+                    AppSpacing.s8,
+                    AppSpacing.s16,
+                    AppSpacing.s8,
                   ),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.s16,
-                      AppSpacing.s8,
-                      AppSpacing.s16,
-                      AppSpacing.s8,
-                    ),
-                    child: _buildSearchField(l10n, searchQuery),
-                  ),
+                  child: _buildSearchField(l10n, colorScheme, searchQuery),
                 ),
               ),
             )
@@ -331,7 +351,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                     AppSpacing.s16,
                     AppSpacing.s8,
                   ),
-                  child: _buildSearchField(l10n, searchQuery),
+                  child: _buildSearchField(l10n, colorScheme, searchQuery),
                 ),
               if (homeState.availableTags.isNotEmpty)
                 SizedBox(
