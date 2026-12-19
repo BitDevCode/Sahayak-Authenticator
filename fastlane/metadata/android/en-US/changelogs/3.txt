@@ -1,0 +1,5 @@
+- Upgraded to Material 3 tonal surfaces, AMOLED-only borders, and slate-indigo palette
+- Added tabular monospace OTP digits, <=5s expiry tint, inline Copied morph, and haptics
+- Added curated brand monograms and deterministic per-issuer tonal avatars
+- Made biometric unlock primary on Lock Screen; streamlined search pill and compact FAB
+- Added dark-scrim QR overlays, filled Base32 inputs with Paste, and Privacy & Audit sheet
