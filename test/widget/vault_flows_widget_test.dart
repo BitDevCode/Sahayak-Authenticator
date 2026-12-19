@@ -1108,7 +1108,9 @@ void main() {
         isA<FilledButton>(),
       );
       expect(
-        tester.widget<FilledButton>(find.byKey(const Key('lock_unlock_button'))),
+        tester.widget<FilledButton>(
+          find.byKey(const Key('lock_unlock_button')),
+        ),
         isA<FilledButton>(),
       );
 
@@ -1212,13 +1214,41 @@ void main() {
       );
 
       // 3. Tap-only Paste button strips spaces/hyphens and uppercases Base32 input.
+      String? clipboardText;
+      var clipboardGetCount = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          final args = call.arguments;
+          if (args is Map<Object?, Object?>) {
+            final raw = args['text'];
+            if (raw is String) {
+              clipboardText = raw;
+            }
+          }
+          return null;
+        }
+        if (call.method == 'Clipboard.getData') {
+          clipboardGetCount += 1;
+          return clipboardText == null
+              ? null
+              : <String, Object?>{'text': clipboardText};
+        }
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
       await Clipboard.setData(const ClipboardData(text: 'jbsw y3dp-ehpk 3pxp'));
       await tester.tap(find.byKey(const Key('home_add_account_fab')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
       await tester.pumpAndSettle();
 
-      // Secret field remains empty until the user explicitly taps Paste.
+      // Secret field remains empty and clipboard is untouched until Paste is tapped.
+      expect(clipboardGetCount, 0);
       expect(
         tester
             .widget<TextFormField>(find.byKey(const Key('editor_secret_field')))
@@ -1228,7 +1258,8 @@ void main() {
       );
 
       await tester.tap(find.byKey(const Key('editor_paste_secret_button')));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(clipboardGetCount, 1);
       expect(
         tester
             .widget<TextFormField>(find.byKey(const Key('editor_secret_field')))
