@@ -1,5 +1,8 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
@@ -30,18 +33,29 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final password = _passwordController.text;
     if (password.isEmpty) return;
     _passwordController.clear();
-    await ref.read(vaultSessionProvider.notifier).unlockWithPassword(password);
+    final failure = await ref
+        .read(vaultSessionProvider.notifier)
+        .unlockWithPassword(password);
+    if (!mounted) return;
+    if (failure != null) {
+      unawaited(HapticFeedback.heavyImpact());
+    }
   }
 
   Future<void> _triggerBiometricUnlock() async {
     final l10n = AppLocalizations.of(context);
-    await ref
+    final failure = await ref
         .read(vaultSessionProvider.notifier)
         .unlockWithBiometrics(
           promptTitle: l10n.lockBiometricPromptTitle,
           promptSubtitle: l10n.lockBiometricPromptSubtitle,
           negativeButtonText: l10n.actionUsePassword,
         );
+    if (!mounted) return;
+    final unlocked = ref.read(vaultSessionProvider).value?.isUnlocked ?? false;
+    if (failure == null && unlocked) {
+      unawaited(HapticFeedback.mediumImpact());
+    }
   }
 
   @override

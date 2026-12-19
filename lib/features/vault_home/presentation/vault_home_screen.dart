@@ -2,6 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
@@ -42,6 +43,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
   Future<void> _onCardTap(AccountOtpView item, bool isMasked) async {
     final l10n = AppLocalizations.of(context);
     if (isMasked) {
+      unawaited(HapticFeedback.selectionClick());
       ref.read(revealedAccountIdsProvider.notifier).toggle(item.account.id);
       return;
     }
@@ -51,6 +53,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
         .copyCode(rawCode: item.liveOtp.rawCode, label: item.account.issuer);
     if (!mounted) return;
 
+    unawaited(HapticFeedback.lightImpact());
     _copiedResetTimer?.cancel();
     setState(() => _copiedAccountId = item.account.id);
     _copiedResetTimer = Timer(const Duration(milliseconds: 1500), () {
@@ -181,7 +184,10 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
     ).showSnackBar(SnackBar(content: Text(l10n.homeAccountDeletedSnackbar)));
   }
 
-  Future<void> _lockVaultNow() => lockAndPurgeWithRef(ref);
+  Future<void> _lockVaultNow() {
+    _copiedResetTimer?.cancel();
+    return lockAndPurgeWithRef(ref);
+  }
 
   Widget _buildSearchField(
     AppLocalizations l10n,
@@ -215,6 +221,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
             : IconButton(
                 tooltip: l10n.homeClearSearchTooltip,
                 onPressed: () {
+                  unawaited(HapticFeedback.selectionClick());
                   _searchController.clear();
                   ref.read(searchQueryProvider.notifier).clear();
                 },

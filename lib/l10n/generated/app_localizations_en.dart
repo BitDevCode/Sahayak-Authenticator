@@ -196,6 +196,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Code copied. Clipboard auto-clears in 30 seconds.';
 
   @override
+  String get homeCodeCopiedPill => 'Copied';
+
+  @override
   String get homePrivacyModeEnableTooltip => 'Hide verification codes';
 
   @override
@@ -425,7 +428,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBiometricSubtitle =>
-      'Bind vault key to Android Keystore (StrongBox / TEE). Invalidates if new biometrics are enrolled.';
+      'Unlock with device biometrics via Android Keystore.';
 
   @override
   String get settingsBiometricUnavailable =>
@@ -469,21 +472,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsHideCodesSubtitle =>
-      'Mask digits until tapped. Revealed codes hide automatically after 5 seconds and on lock.';
+      'Mask digits until tapped; auto-hides after 5 seconds.';
 
   @override
   String get settingsLocalBackupsSyncTitle => 'Local backups & offline sync';
 
   @override
   String get settingsLocalBackupsSyncSubtitle =>
-      'Save encrypted .sahayak files into a Syncthing, Nextcloud, or user-synced folder via Android SAF while keeping Sahayak 100% offline.';
+      'Store encrypted .sahayak files in any synced folder.';
 
   @override
   String get settingsChangePasswordTitle => 'Change master password';
 
   @override
   String get settingsChangePasswordSubtitle =>
-      'Re-wraps vault DEK with a fresh Argon2id salt and full payload re-seal.';
+      'Re-encrypt your vault with a new master password.';
 
   @override
   String get settingsCurrentPasswordLabel => 'Current master password';
@@ -502,7 +505,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsExportBackupSubtitle =>
-      'Save a portable .sahayak file via Storage Access Framework. Biometric slots are stripped.';
+      'Save a portable encrypted .sahayak backup file.';
 
   @override
   String get settingsExportConfirmTitle => 'Confirm master password';
@@ -520,7 +523,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsImportBackupSubtitle =>
-      'Inspect a .sahayak file and choose Merge or Replace.';
+      'Inspect a .sahayak backup and Merge or Replace.';
 
   @override
   String get settingsImportPasswordTitle => 'Decrypt backup file';
@@ -720,6 +723,48 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAboutSubtitle =>
       'Zero INTERNET permission · Zero telemetry · Pure RustCrypto core';
+
+  @override
+  String get settingsAuditSheetTitle => 'Cryptography & Privacy Audit';
+
+  @override
+  String get settingsAuditSheetSubtitle =>
+      'Offline security guarantees enforced by the pure Rust core.';
+
+  @override
+  String get settingsAuditKdfTitle => 'Argon2id key derivation';
+
+  @override
+  String get settingsAuditKdfBody =>
+      'Master passwords derive a key-encryption key using Argon2id with a unique per-vault salt and automatic hardware-calibrated parameters.';
+
+  @override
+  String get settingsAuditAeadTitle => 'XChaCha20-Poly1305 AEAD';
+
+  @override
+  String get settingsAuditAeadBody =>
+      'Every vault payload and .sahayak backup is authenticated and encrypted with a fresh random nonce using XChaCha20-Poly1305.';
+
+  @override
+  String get settingsAuditKeystoreTitle => 'Android Keystore biometrics';
+
+  @override
+  String get settingsAuditKeystoreBody =>
+      'Biometric unlock wraps a hardware-backed AES-256-GCM key in StrongBox or TEE that automatically invalidates if new biometrics are enrolled.';
+
+  @override
+  String get settingsAuditOfflineTitle => 'Zero INTERNET permission';
+
+  @override
+  String get settingsAuditOfflineBody =>
+      'Sahayak declares no network permissions, sends zero telemetry, and processes all QR decoding and TOTP/HOTP math strictly on-device.';
+
+  @override
+  String get settingsAuditLicenseTitle => 'Open-source GPL-3.0';
+
+  @override
+  String get settingsAuditLicenseBody =>
+      'Source code and cryptographic primitives are auditable under the GNU General Public License v3.0.';
 
   @override
   String get howToUseTitle => 'How to Use Sahayak';

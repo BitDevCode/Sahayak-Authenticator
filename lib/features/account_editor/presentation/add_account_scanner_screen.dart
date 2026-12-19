@@ -2,6 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
@@ -68,6 +69,7 @@ class _AddAccountScannerScreenState
         .previewScannedUri(rawUri);
     if (!mounted) return;
     if (preview != null) {
+      unawaited(HapticFeedback.mediumImpact());
       setState(() => _pendingUriToConfirm = rawUri);
     }
   }
@@ -78,6 +80,7 @@ class _AddAccountScannerScreenState
         .pickAndDecodeQrImage();
     if (!mounted) return;
     if (decodedUri != null) {
+      unawaited(HapticFeedback.mediumImpact());
       setState(() => _pendingUriToConfirm = decodedUri);
     }
   }

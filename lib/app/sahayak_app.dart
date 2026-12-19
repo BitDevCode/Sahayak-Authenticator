@@ -1,6 +1,7 @@
 import 'package:dynamic_color/dynamic_color.dart';
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/router.dart';
 import 'package:sahayak/app/theme/app_theme.dart';
@@ -46,6 +47,15 @@ class SahayakApp extends ConsumerWidget {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             routerConfig: router,
+            builder: (context, child) {
+              final overlayStyle = AppTheme.systemUiOverlayStyleFor(
+                Theme.of(context).brightness,
+              );
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: overlayStyle,
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
           ),
         );
       },

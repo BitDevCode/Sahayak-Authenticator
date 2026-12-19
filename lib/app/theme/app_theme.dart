@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 
 /// Centralized Material 3 theme builder for Sahayak.
@@ -43,6 +44,22 @@ abstract final class AppTheme {
           )
         : base;
     return _buildTheme(scheme, amoledBlack: amoledBlack);
+  }
+
+  /// Transparent edge-to-edge system bar styling tuned for [brightness].
+  static SystemUiOverlayStyle systemUiOverlayStyleFor(Brightness brightness) {
+    final iconBrightness = brightness == Brightness.dark
+        ? Brightness.light
+        : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: iconBrightness,
+      statusBarBrightness: brightness,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: iconBrightness,
+      systemNavigationBarContrastEnforced: false,
+    );
   }
 
   /// Monospace tabular-figure text style for OTP verification codes.
@@ -106,6 +123,7 @@ abstract final class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
+        systemOverlayStyle: systemUiOverlayStyleFor(scheme.brightness),
         elevation: 0,
         scrolledUnderElevation: 1,
         centerTitle: false,

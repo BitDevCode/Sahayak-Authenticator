@@ -1270,4 +1270,169 @@ void main() {
       expect(find.text('Valid Base32 secret'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Pass 3 renders curated brand avatars, inline Copied pill morph with 1500ms revert, and tappable Privacy & Audit sheet',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-gh',
+            issuer: 'GitHub',
+            accountName: 'dev@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+          AccountSummary(
+            id: 'acc-gl',
+            issuer: 'GitLab',
+            accountName: 'ops@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+          AccountSummary(
+            id: 'acc-un',
+            issuer: 'Unknown Service',
+            accountName: 'user@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+        initialLiveOtps: const {
+          'acc-gh': LiveOtp(
+            accountId: 'acc-gh',
+            formattedCode: '482 910',
+            rawCode: '482910',
+            periodSeconds: 30,
+            remainingSeconds: 20,
+            progress: 20 / 30,
+            isExpiringSoon: false,
+          ),
+          'acc-gl': LiveOtp(
+            accountId: 'acc-gl',
+            formattedCode: '654 321',
+            rawCode: '654321',
+            periodSeconds: 30,
+            remainingSeconds: 22,
+            progress: 22 / 30,
+            isExpiringSoon: false,
+          ),
+          'acc-un': LiveOtp(
+            accountId: 'acc-un',
+            formattedCode: '111 222',
+            rawCode: '111222',
+            periodSeconds: 30,
+            remainingSeconds: 24,
+            progress: 24 / 30,
+            isExpiringSoon: false,
+          ),
+        },
+      );
+      final security = FakeAndroidSecurityChannel();
+
+      await pumpApp(tester, bridge: bridge, security: security);
+
+      // Curated brand monograms + fallback monogram.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_monogram_acc-gh')),
+          matching: find.text('GH'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_monogram_acc-gl')),
+          matching: find.text('GL'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_monogram_acc-un')),
+          matching: find.text('US'),
+        ),
+        findsOneWidget,
+      );
+
+      // Tap card to copy -> morphs trailing action into Copied pill, then reverts after 1500ms.
+      await tester.tap(find.byKey(const Key('account_card_acc-gh')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(security.lastCopiedCode, '482910');
+      expect(
+        find.byKey(const Key('account_copied_pill_acc-gh')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_copied_pill_acc-gh')),
+          matching: find.text('Copied'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('account_action_button_acc-gh')),
+        findsNothing,
+      );
+
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(find.byKey(const Key('account_copied_pill_acc-gh')), findsNothing);
+      expect(
+        find.byKey(const Key('account_action_button_acc-gh')),
+        findsOneWidget,
+      );
+
+      // Navigate to Settings and tap Privacy & Audit card to open detail sheet.
+      await tester.tap(find.byKey(const Key('nav_settings_destination')));
+      await tester.pumpAndSettle();
+
+      final auditTile = find.byKey(const Key('settings_privacy_audit_tile'));
+      await tester.scrollUntilVisible(
+        auditTile,
+        300,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('settings_list_view')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(auditTile);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cryptography & Privacy Audit'), findsOneWidget);
+      expect(find.text('Argon2id key derivation'), findsOneWidget);
+      expect(find.text('XChaCha20-Poly1305 AEAD'), findsOneWidget);
+      expect(find.text('Android Keystore biometrics'), findsOneWidget);
+      expect(find.text('Zero INTERNET permission'), findsOneWidget);
+      expect(find.text('Open-source GPL-3.0'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('settings_audit_close_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Cryptography & Privacy Audit'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

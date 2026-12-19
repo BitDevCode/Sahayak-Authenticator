@@ -433,6 +433,12 @@ abstract class AppLocalizations {
   /// **'Code copied. Clipboard auto-clears in 30 seconds.'**
   String get homeCodeCopiedSnackbar;
 
+  /// No description provided for @homeCodeCopiedPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get homeCodeCopiedPill;
+
   /// No description provided for @homePrivacyModeEnableTooltip.
   ///
   /// In en, this message translates to:
@@ -842,7 +848,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBiometricSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Bind vault key to Android Keystore (StrongBox / TEE). Invalidates if new biometrics are enrolled.'**
+  /// **'Unlock with device biometrics via Android Keystore.'**
   String get settingsBiometricSubtitle;
 
   /// No description provided for @settingsBiometricUnavailable.
@@ -920,7 +926,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHideCodesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Mask digits until tapped. Revealed codes hide automatically after 5 seconds and on lock.'**
+  /// **'Mask digits until tapped; auto-hides after 5 seconds.'**
   String get settingsHideCodesSubtitle;
 
   /// No description provided for @settingsLocalBackupsSyncTitle.
@@ -932,7 +938,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLocalBackupsSyncSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Save encrypted .sahayak files into a Syncthing, Nextcloud, or user-synced folder via Android SAF while keeping Sahayak 100% offline.'**
+  /// **'Store encrypted .sahayak files in any synced folder.'**
   String get settingsLocalBackupsSyncSubtitle;
 
   /// No description provided for @settingsChangePasswordTitle.
@@ -944,7 +950,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsChangePasswordSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Re-wraps vault DEK with a fresh Argon2id salt and full payload re-seal.'**
+  /// **'Re-encrypt your vault with a new master password.'**
   String get settingsChangePasswordSubtitle;
 
   /// No description provided for @settingsCurrentPasswordLabel.
@@ -980,7 +986,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsExportBackupSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Save a portable .sahayak file via Storage Access Framework. Biometric slots are stripped.'**
+  /// **'Save a portable encrypted .sahayak backup file.'**
   String get settingsExportBackupSubtitle;
 
   /// No description provided for @settingsExportConfirmTitle.
@@ -1010,7 +1016,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportBackupSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Inspect a .sahayak file and choose Merge or Replace.'**
+  /// **'Inspect a .sahayak backup and Merge or Replace.'**
   String get settingsImportBackupSubtitle;
 
   /// No description provided for @settingsImportPasswordTitle.
@@ -1358,6 +1364,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Zero INTERNET permission · Zero telemetry · Pure RustCrypto core'**
   String get settingsAboutSubtitle;
+
+  /// No description provided for @settingsAuditSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cryptography & Privacy Audit'**
+  String get settingsAuditSheetTitle;
+
+  /// No description provided for @settingsAuditSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline security guarantees enforced by the pure Rust core.'**
+  String get settingsAuditSheetSubtitle;
+
+  /// No description provided for @settingsAuditKdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Argon2id key derivation'**
+  String get settingsAuditKdfTitle;
+
+  /// No description provided for @settingsAuditKdfBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Master passwords derive a key-encryption key using Argon2id with a unique per-vault salt and automatic hardware-calibrated parameters.'**
+  String get settingsAuditKdfBody;
+
+  /// No description provided for @settingsAuditAeadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'XChaCha20-Poly1305 AEAD'**
+  String get settingsAuditAeadTitle;
+
+  /// No description provided for @settingsAuditAeadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every vault payload and .sahayak backup is authenticated and encrypted with a fresh random nonce using XChaCha20-Poly1305.'**
+  String get settingsAuditAeadBody;
+
+  /// No description provided for @settingsAuditKeystoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Android Keystore biometrics'**
+  String get settingsAuditKeystoreTitle;
+
+  /// No description provided for @settingsAuditKeystoreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock wraps a hardware-backed AES-256-GCM key in StrongBox or TEE that automatically invalidates if new biometrics are enrolled.'**
+  String get settingsAuditKeystoreBody;
+
+  /// No description provided for @settingsAuditOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero INTERNET permission'**
+  String get settingsAuditOfflineTitle;
+
+  /// No description provided for @settingsAuditOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sahayak declares no network permissions, sends zero telemetry, and processes all QR decoding and TOTP/HOTP math strictly on-device.'**
+  String get settingsAuditOfflineBody;
+
+  /// No description provided for @settingsAuditLicenseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source GPL-3.0'**
+  String get settingsAuditLicenseTitle;
+
+  /// No description provided for @settingsAuditLicenseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Source code and cryptographic primitives are auditable under the GNU General Public License v3.0.'**
+  String get settingsAuditLicenseBody;
 
   /// No description provided for @howToUseTitle.
   ///

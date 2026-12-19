@@ -64,10 +64,13 @@ class AccountOtpCard extends StatelessWidget {
 
     final cardPadding = compact ? AppSpacing.s12 : AppSpacing.s16;
     final badgeSize = compact ? 36.0 : 40.0;
-    final monogram = issuerMonogram(account.issuer, account.accountName);
-    final avatarTone = _issuerAvatarTone(
-      account.issuer,
-      brightness: theme.brightness,
+    final avatar = resolveIssuerAvatar(account.issuer, account.accountName);
+    final isDark = theme.brightness == Brightness.dark;
+    final avatarBackground = Color(
+      isDark ? avatar.darkBackgroundArgb : avatar.lightBackgroundArgb,
+    );
+    final avatarForeground = Color(
+      isDark ? avatar.darkForegroundArgb : avatar.lightForegroundArgb,
     );
     final isAmoled = colorScheme.surface == Colors.black;
 
@@ -104,17 +107,25 @@ class AccountOtpCard extends StatelessWidget {
                         child: DecoratedBox(
                           key: Key('account_monogram_${account.id}'),
                           decoration: BoxDecoration(
-                            color: avatarTone.background,
+                            color: avatarBackground,
                             shape: BoxShape.circle,
                           ),
                           child: Center(
-                            child: Text(
-                              monogram,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: avatarTone.foreground,
-                                fontWeight: FontWeight.w700,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.s4,
                               ),
-                              maxLines: 1,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  avatar.monogram,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: avatarForeground,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  maxLines: 1,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -233,37 +244,84 @@ class AccountOtpCard extends StatelessWidget {
                               account.accountName,
                             ),
                       excludeSemantics: true,
-                      child: IconButton(
-                        key: Key('account_action_button_${account.id}'),
-                        tooltip: isMasked
-                            ? l10n.actionRevealCode
-                            : l10n.actionCopyCode,
-                        style: justCopied && !isMasked
-                            ? IconButton.styleFrom(
-                                backgroundColor: colorScheme.primaryContainer,
-                                foregroundColor: colorScheme.onPrimaryContainer,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: justCopied && !isMasked
+                            ? Material(
+                                key: Key('account_copied_pill_${account.id}'),
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: onTap,
+                                  borderRadius: BorderRadius.circular(
+                                    AppSpacing.radiusPill,
+                                  ),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: AppSpacing.minTouchTarget,
+                                      minHeight: AppSpacing.minTouchTarget,
+                                    ),
+                                    child: Center(
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.primaryContainer,
+                                          borderRadius: BorderRadius.circular(
+                                            AppSpacing.radiusPill,
+                                          ),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.s12,
+                                            vertical: AppSpacing.s4,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.check_rounded,
+                                                size: 16,
+                                                color: colorScheme
+                                                    .onPrimaryContainer,
+                                              ),
+                                              const SizedBox(
+                                                width: AppSpacing.s4,
+                                              ),
+                                              Text(
+                                                l10n.homeCodeCopiedPill,
+                                                maxLines: 1,
+                                                style: theme
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      color: colorScheme
+                                                          .onPrimaryContainer,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               )
-                            : null,
-                        onPressed: onTap,
-                        icon: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          child: Icon(
-                            isMasked
-                                ? Icons.visibility_outlined
-                                : (justCopied
-                                      ? Icons.check_circle_outline
-                                      : Icons.content_copy_outlined),
-                            key: ValueKey<String>(
-                              isMasked
-                                  ? 'masked'
-                                  : (justCopied ? 'copied' : 'copy'),
-                            ),
-                            size: 20,
-                            color: justCopied && !isMasked
-                                ? colorScheme.onPrimaryContainer
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                            : IconButton(
+                                key: Key('account_action_button_${account.id}'),
+                                tooltip: isMasked
+                                    ? l10n.actionRevealCode
+                                    : l10n.actionCopyCode,
+                                onPressed: onTap,
+                                icon: Icon(
+                                  isMasked
+                                      ? Icons.visibility_outlined
+                                      : Icons.content_copy_outlined,
+                                  size: 20,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -494,100 +552,4 @@ class _AnimatedOtpCodeTextState extends State<_AnimatedOtpCodeText>
       child: SlideTransition(position: _slide, child: widget.child),
     );
   }
-}
-
-@immutable
-final class _IssuerAvatarTone {
-  const _IssuerAvatarTone({required this.background, required this.foreground});
-
-  final Color background;
-  final Color foreground;
-}
-
-const List<_IssuerAvatarTone> _lightAvatarPalette = [
-  _IssuerAvatarTone(
-    background: Color(0xFFDFE6FF),
-    foreground: Color(0xFF1E3269),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFFD5F1EE),
-    foreground: Color(0xFF0F4C47),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFFD8F3DF),
-    foreground: Color(0xFF144D28),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFFFAE8C8),
-    foreground: Color(0xFF543809),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFFFBDCD6),
-    foreground: Color(0xFF64221B),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFFF2DCF5),
-    foreground: Color(0xFF531F5C),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFFD8EBFF),
-    foreground: Color(0xFF123C66),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFFE8E1FF),
-    foreground: Color(0xFF322368),
-  ),
-];
-
-const List<_IssuerAvatarTone> _darkAvatarPalette = [
-  _IssuerAvatarTone(
-    background: Color(0xFF243154),
-    foreground: Color(0xFFDCE4FF),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFF193D3A),
-    foreground: Color(0xFFCCEEEC),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFF1B3D27),
-    foreground: Color(0xFFD0EED8),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFF443217),
-    foreground: Color(0xFFF8E0B4),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFF4A231F),
-    foreground: Color(0xFFFBD5CE),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFF3E2144),
-    foreground: Color(0xFFF0D5F4),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFF1B344D),
-    foreground: Color(0xFFD2E7FF),
-  ),
-  _IssuerAvatarTone(
-    background: Color(0xFF2E264F),
-    foreground: Color(0xFFE4DCFF),
-  ),
-];
-
-/// Deterministic cross-run FNV-1a hash mapping `issuer.trim().toLowerCase()`
-/// to an 8-hue tonal avatar pair calibrated for Light, Dark, and AMOLED Black.
-_IssuerAvatarTone _issuerAvatarTone(
-  String issuer, {
-  required Brightness brightness,
-}) {
-  final normalized = issuer.trim().toLowerCase();
-  var hash = 0x811C9DC5;
-  for (final unit in normalized.codeUnits) {
-    hash ^= unit;
-    hash = (hash * 0x01000193) & 0xFFFFFFFF;
-  }
-  final palette = brightness == Brightness.dark
-      ? _darkAvatarPalette
-      : _lightAvatarPalette;
-  return palette[hash % palette.length];
 }

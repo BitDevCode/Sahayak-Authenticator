@@ -2,6 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
@@ -178,15 +179,20 @@ class SettingsBackupScreen extends ConsumerWidget {
                                       selected:
                                           prefs.themePreference ==
                                           AppThemePreference.system,
-                                      onTap: () => unawaited(
-                                        ref
-                                            .read(
-                                              appPreferencesProvider.notifier,
-                                            )
-                                            .setThemePreference(
-                                              AppThemePreference.system,
-                                            ),
-                                      ),
+                                      onTap: () {
+                                        unawaited(
+                                          HapticFeedback.selectionClick(),
+                                        );
+                                        unawaited(
+                                          ref
+                                              .read(
+                                                appPreferencesProvider.notifier,
+                                              )
+                                              .setThemePreference(
+                                                AppThemePreference.system,
+                                              ),
+                                        );
+                                      },
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.s8),
@@ -198,15 +204,20 @@ class SettingsBackupScreen extends ConsumerWidget {
                                       selected:
                                           prefs.themePreference ==
                                           AppThemePreference.light,
-                                      onTap: () => unawaited(
-                                        ref
-                                            .read(
-                                              appPreferencesProvider.notifier,
-                                            )
-                                            .setThemePreference(
-                                              AppThemePreference.light,
-                                            ),
-                                      ),
+                                      onTap: () {
+                                        unawaited(
+                                          HapticFeedback.selectionClick(),
+                                        );
+                                        unawaited(
+                                          ref
+                                              .read(
+                                                appPreferencesProvider.notifier,
+                                              )
+                                              .setThemePreference(
+                                                AppThemePreference.light,
+                                              ),
+                                        );
+                                      },
                                     ),
                                   ),
                                 ],
@@ -222,15 +233,20 @@ class SettingsBackupScreen extends ConsumerWidget {
                                       selected:
                                           prefs.themePreference ==
                                           AppThemePreference.dark,
-                                      onTap: () => unawaited(
-                                        ref
-                                            .read(
-                                              appPreferencesProvider.notifier,
-                                            )
-                                            .setThemePreference(
-                                              AppThemePreference.dark,
-                                            ),
-                                      ),
+                                      onTap: () {
+                                        unawaited(
+                                          HapticFeedback.selectionClick(),
+                                        );
+                                        unawaited(
+                                          ref
+                                              .read(
+                                                appPreferencesProvider.notifier,
+                                              )
+                                              .setThemePreference(
+                                                AppThemePreference.dark,
+                                              ),
+                                        );
+                                      },
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.s8),
@@ -242,15 +258,20 @@ class SettingsBackupScreen extends ConsumerWidget {
                                       selected:
                                           prefs.themePreference ==
                                           AppThemePreference.amoled,
-                                      onTap: () => unawaited(
-                                        ref
-                                            .read(
-                                              appPreferencesProvider.notifier,
-                                            )
-                                            .setThemePreference(
-                                              AppThemePreference.amoled,
-                                            ),
-                                      ),
+                                      onTap: () {
+                                        unawaited(
+                                          HapticFeedback.selectionClick(),
+                                        );
+                                        unawaited(
+                                          ref
+                                              .read(
+                                                appPreferencesProvider.notifier,
+                                              )
+                                              .setThemePreference(
+                                                AppThemePreference.amoled,
+                                              ),
+                                        );
+                                      },
                                     ),
                                   ),
                                 ],
@@ -311,11 +332,16 @@ class SettingsBackupScreen extends ConsumerWidget {
                                     ),
                                   ],
                                   selected: {prefs.searchBarPosition},
-                                  onSelectionChanged: (selection) => unawaited(
-                                    ref
-                                        .read(appPreferencesProvider.notifier)
-                                        .setSearchBarPosition(selection.first),
-                                  ),
+                                  onSelectionChanged: (selection) {
+                                    unawaited(HapticFeedback.selectionClick());
+                                    unawaited(
+                                      ref
+                                          .read(appPreferencesProvider.notifier)
+                                          .setSearchBarPosition(
+                                            selection.first,
+                                          ),
+                                    );
+                                  },
                                 ),
                               ),
                             ],
@@ -369,11 +395,14 @@ class SettingsBackupScreen extends ConsumerWidget {
                                     ),
                                   ],
                                   selected: {prefs.digitStyle},
-                                  onSelectionChanged: (selection) => unawaited(
-                                    ref
-                                        .read(appPreferencesProvider.notifier)
-                                        .setDigitStyle(selection.first),
-                                  ),
+                                  onSelectionChanged: (selection) {
+                                    unawaited(HapticFeedback.selectionClick());
+                                    unawaited(
+                                      ref
+                                          .read(appPreferencesProvider.notifier)
+                                          .setDigitStyle(selection.first),
+                                    );
+                                  },
                                 ),
                               ),
                             ],
@@ -461,11 +490,14 @@ class SettingsBackupScreen extends ConsumerWidget {
                                     ),
                                   ],
                                   selected: {prefs.cardDensity},
-                                  onSelectionChanged: (selection) => unawaited(
-                                    ref
-                                        .read(appPreferencesProvider.notifier)
-                                        .setCardDensity(selection.first),
-                                  ),
+                                  onSelectionChanged: (selection) {
+                                    unawaited(HapticFeedback.selectionClick());
+                                    unawaited(
+                                      ref
+                                          .read(appPreferencesProvider.notifier)
+                                          .setCardDensity(selection.first),
+                                    );
+                                  },
                                 ),
                               ),
                             ],
@@ -598,9 +630,12 @@ class SettingsBackupScreen extends ConsumerWidget {
                   _SectionHeader(title: l10n.settingsSectionAbout),
                   _SettingsGroupCard(
                     child: ListTile(
+                      key: const Key('settings_privacy_audit_tile'),
                       leading: const Icon(Icons.verified_user_outlined),
                       title: Text(l10n.settingsAboutTitle(kSahayakAppVersion)),
                       subtitle: Text(l10n.settingsAboutSubtitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _showAuditSheet(context),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.s24),
@@ -756,6 +791,16 @@ class SettingsBackupScreen extends ConsumerWidget {
     }
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.settingsPasswordChangedSnackbar)),
+    );
+  }
+
+  Future<void> _showAuditSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const _PrivacyAuditSheet(),
     );
   }
 }
@@ -1094,6 +1139,112 @@ class _SectionHeader extends StatelessWidget {
         title,
         style: theme.textTheme.labelLarge?.copyWith(
           color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _PrivacyAuditSheet extends StatelessWidget {
+  const _PrivacyAuditSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final items = <({IconData icon, String title, String body})>[
+      (
+        icon: Icons.password_outlined,
+        title: l10n.settingsAuditKdfTitle,
+        body: l10n.settingsAuditKdfBody,
+      ),
+      (
+        icon: Icons.enhanced_encryption_outlined,
+        title: l10n.settingsAuditAeadTitle,
+        body: l10n.settingsAuditAeadBody,
+      ),
+      (
+        icon: Icons.fingerprint,
+        title: l10n.settingsAuditKeystoreTitle,
+        body: l10n.settingsAuditKeystoreBody,
+      ),
+      (
+        icon: Icons.wifi_off_outlined,
+        title: l10n.settingsAuditOfflineTitle,
+        body: l10n.settingsAuditOfflineBody,
+      ),
+      (
+        icon: Icons.verified_user_outlined,
+        title: l10n.settingsAuditLicenseTitle,
+        body: l10n.settingsAuditLicenseBody,
+      ),
+    ];
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s24,
+          0,
+          AppSpacing.s24,
+          AppSpacing.s24,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.settingsAuditSheetTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: AppSpacing.s4),
+                Text(
+                  l10n.settingsAuditSheetSubtitle,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.s16),
+                for (final item in items) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(item.icon, color: colorScheme.primary),
+                      ),
+                      const SizedBox(width: AppSpacing.s12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.title, style: theme.textTheme.titleSmall),
+                            const SizedBox(height: AppSpacing.s4),
+                            Text(
+                              item.body,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.s16),
+                ],
+                FilledButton.tonal(
+                  key: const Key('settings_audit_close_button'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(l10n.actionClose),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

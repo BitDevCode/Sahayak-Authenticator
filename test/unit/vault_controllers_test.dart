@@ -802,5 +802,41 @@ void main() {
         expect(report, contains('Animate Code Change: false'));
       },
     );
+
+    test(
+      'resolveIssuerAvatar maps curated brands and preserves deterministic fallback',
+      () {
+        final github = resolveIssuerAvatar('GitHub', 'dev@example.org');
+        expect(github.monogram, 'GH');
+        expect(github.isCuratedBrand, isTrue);
+        expect(
+          github.lightBackgroundArgb,
+          isNot(equals(github.darkBackgroundArgb)),
+        );
+
+        final gitlab = resolveIssuerAvatar('GitLab', 'ops@example.org');
+        expect(gitlab.monogram, 'GL');
+        expect(gitlab.isCuratedBrand, isTrue);
+
+        final aws = resolveIssuerAvatar('AWS', 'root@example.org');
+        expect(aws.monogram, 'AWS');
+        expect(aws.isCuratedBrand, isTrue);
+
+        final x = resolveIssuerAvatar('X', 'handle@example.org');
+        expect(x.monogram, 'X');
+        expect(x.isCuratedBrand, isTrue);
+
+        final nextcloud = resolveIssuerAvatar('Nextcloud', 'me@example.org');
+        expect(nextcloud.monogram, 'NC');
+        expect(nextcloud.isCuratedBrand, isTrue);
+
+        final unknownA = resolveIssuerAvatar('Acme Corp', 'alice@example.org');
+        final unknownB = resolveIssuerAvatar('  acme corp ', 'bob@example.org');
+        expect(unknownA.isCuratedBrand, isFalse);
+        expect(unknownA.monogram, 'AC');
+        expect(unknownA.lightBackgroundArgb, unknownB.lightBackgroundArgb);
+        expect(unknownA.darkBackgroundArgb, unknownB.darkBackgroundArgb);
+      },
+    );
   });
 }
