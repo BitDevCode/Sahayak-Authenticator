@@ -1408,6 +1408,11 @@ void main() {
         findsOneWidget,
       );
 
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('nav_settings_destination'))),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+
       // Navigate to Settings and tap Privacy & Audit card to open detail sheet.
       await tester.tap(find.byKey(const Key('nav_settings_destination')));
       await tester.pumpAndSettle();
