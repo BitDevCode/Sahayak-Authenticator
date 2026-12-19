@@ -113,9 +113,7 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
           side: amoledBlack
-              ? BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.35),
-                )
+              ? BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35))
               : BorderSide.none,
         ),
       ),
