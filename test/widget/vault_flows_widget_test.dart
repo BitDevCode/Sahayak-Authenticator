@@ -1274,6 +1274,10 @@ void main() {
   testWidgets(
     'Pass 3 renders curated brand avatars, inline Copied pill morph with 1500ms revert, and tappable Privacy & Audit sheet',
     (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final bridge = FakeVaultBridgeClient(
         exists: true,
         isUnlocked: true,
@@ -1409,14 +1413,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final auditTile = find.byKey(const Key('settings_privacy_audit_tile'));
-      await tester.scrollUntilVisible(
-        auditTile,
-        300,
-        scrollable: find.descendant(
-          of: find.byKey(const Key('settings_list_view')),
-          matching: find.byType(Scrollable),
-        ),
-      );
+      await tester.ensureVisible(auditTile);
       await tester.pumpAndSettle();
 
       await tester.tap(auditTile);
@@ -1429,7 +1426,10 @@ void main() {
       expect(find.text('Zero INTERNET permission'), findsOneWidget);
       expect(find.text('Open-source GPL-3.0'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('settings_audit_close_button')));
+      final closeButton = find.byKey(const Key('settings_audit_close_button'));
+      await tester.ensureVisible(closeButton);
+      await tester.pumpAndSettle();
+      await tester.tap(closeButton);
       await tester.pumpAndSettle();
       expect(find.text('Cryptography & Privacy Audit'), findsNothing);
       expect(tester.takeException(), isNull);
