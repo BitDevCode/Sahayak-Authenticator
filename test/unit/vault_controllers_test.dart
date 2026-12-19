@@ -789,7 +789,7 @@ void main() {
           biometricEnabled: true,
         );
 
-        expect(report, contains('App Version: 1.0.0+1'));
+        expect(report, contains('App Version: $sahayakAppVersion'));
         expect(report, contains('Android SDK: API 35'));
         expect(report, contains('Primary ABI: armeabi-v7a'));
         expect(report, contains('Theme: amoled'));

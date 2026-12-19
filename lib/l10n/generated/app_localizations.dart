@@ -592,7 +592,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorCameraHint.
   ///
   /// In en, this message translates to:
-  /// **'Point your camera at a 2FA QR code (otpauth://). Camera access is only used offline.'**
+  /// **'Align QR code in frame · Offline only.'**
   String get editorCameraHint;
 
   /// No description provided for @editorImportImageButton.
@@ -868,6 +868,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto-lock timeout'**
   String get settingsAutoLockTitle;
+
+  /// No description provided for @settingsAutoLockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock vault automatically after inactivity.'**
+  String get settingsAutoLockSubtitle;
 
   /// No description provided for @settingsAutoLockImmediate.
   ///
@@ -1173,6 +1179,12 @@ abstract class AppLocalizations {
   /// **'Sorting'**
   String get settingsSortOrderTitle;
 
+  /// No description provided for @settingsSortOrderSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Order accounts in your vault list.'**
+  String get settingsSortOrderSubtitle;
+
   /// No description provided for @settingsSortIssuerAsc.
   ///
   /// In en, this message translates to:
@@ -1326,8 +1338,8 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAboutTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sahayak v1.0.0 (GPL-3.0)'**
-  String get settingsAboutTitle;
+  /// **'Sahayak v{version} (GPL-3.0)'**
+  String settingsAboutTitle(String version);
 
   /// No description provided for @settingsAboutSubtitle.
   ///

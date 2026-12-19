@@ -65,12 +65,23 @@ class AccountOtpCard extends StatelessWidget {
     final cardPadding = compact ? AppSpacing.s12 : AppSpacing.s16;
     final badgeSize = compact ? 36.0 : 40.0;
     final monogram = issuerMonogram(account.issuer, account.accountName);
+    final isAmoled = colorScheme.surface == Colors.black;
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
       child: Card(
         key: Key('account_card_${account.id}'),
+        color: colorScheme.surfaceContainerLow,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+          side: isAmoled
+              ? BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                )
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -266,11 +277,15 @@ class AccountOtpCard extends StatelessWidget {
                             l10n.homeHotpLabel(account.counter),
                             style: theme.textTheme.labelSmall,
                           ),
+                          backgroundColor: colorScheme.surfaceContainerHigh,
+                          side: BorderSide.none,
                           visualDensity: VisualDensity.compact,
                         ),
                       for (final tag in account.tags)
                         Chip(
                           label: Text(tag, style: theme.textTheme.labelSmall),
+                          backgroundColor: colorScheme.surfaceContainerHigh,
+                          side: BorderSide.none,
                           visualDensity: VisualDensity.compact,
                         ),
                     ],

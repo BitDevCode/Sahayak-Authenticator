@@ -292,8 +292,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scannerGrantCameraButton => 'Allow camera access';
 
   @override
-  String get editorCameraHint =>
-      'Point your camera at a 2FA QR code (otpauth://). Camera access is only used offline.';
+  String get editorCameraHint => 'Align QR code in frame · Offline only.';
 
   @override
   String get editorImportImageButton => 'Choose QR image from Photos';
@@ -442,6 +441,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAutoLockTitle => 'Auto-lock timeout';
+
+  @override
+  String get settingsAutoLockSubtitle =>
+      'Lock vault automatically after inactivity.';
 
   @override
   String get settingsAutoLockImmediate => 'Immediate';
@@ -614,6 +617,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSortOrderTitle => 'Sorting';
 
   @override
+  String get settingsSortOrderSubtitle => 'Order accounts in your vault list.';
+
+  @override
   String get settingsSortIssuerAsc => 'Issuer (A–Z)';
 
   @override
@@ -701,7 +707,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open Android share sheet.';
 
   @override
-  String get settingsAboutTitle => 'Sahayak v1.0.0 (GPL-3.0)';
+  String settingsAboutTitle(String version) {
+    return 'Sahayak v$version (GPL-3.0)';
+  }
 
   @override
   String get settingsAboutSubtitle =>

@@ -186,7 +186,7 @@
   "scannerCameraUnavailableTitle": "Camera unavailable",
   "scannerCameraOptionalMessage": "Camera access is optional. You can import a QR image from Photos or enter your Base32 secret key manually below.",
   "scannerGrantCameraButton": "Allow camera access",
-  "editorCameraHint": "Point your camera at a 2FA QR code (otpauth://). Camera access is only used offline.",
+  "editorCameraHint": "Align QR code in frame · Offline only.",
   "editorImportImageButton": "Choose QR image from Photos",
   "editorImportImageHint": "Uses Android System Photo Picker. Zero storage permissions required.",
   "editorImportImageNoQrFound": "No valid 2FA QR code was found in the selected image.",
@@ -246,6 +246,7 @@
   "settingsBiometricEnabledSnackbar": "Biometric unlock enabled.",
   "settingsBiometricDisabledSnackbar": "Biometric unlock disabled and vault re-sealed.",
   "settingsAutoLockTitle": "Auto-lock timeout",
+  "settingsAutoLockSubtitle": "Lock vault automatically after inactivity.",
   "settingsAutoLockImmediate": "Immediate",
   "settingsAutoLock30Sec": "30 seconds",
   "settingsAutoLock1Min": "1 minute",
@@ -316,6 +317,7 @@
   "settingsDigitStyleGrouped": "Grouped (123 456)",
   "settingsDigitStyleContinuous": "Continuous (123456)",
   "settingsSortOrderTitle": "Sorting",
+  "settingsSortOrderSubtitle": "Order accounts in your vault list.",
   "settingsSortIssuerAsc": "Issuer (A–Z)",
   "settingsSortIssuerDesc": "Issuer (Z–A)",
   "settingsSortAccountAsc": "Account (A–Z)",
@@ -341,7 +343,14 @@
   "settingsRateStarSubtitle": "Visit the open-source repository on GitHub.",
   "settingsBrowserUnavailableSnackbar": "Could not open link in browser.",
   "settingsShareUnavailableSnackbar": "Could not open Android share sheet.",
-  "settingsAboutTitle": "Sahayak v1.0.0 (GPL-3.0)",
+  "settingsAboutTitle": "Sahayak v{version} (GPL-3.0)",
+  "@settingsAboutTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAboutSubtitle": "Zero INTERNET permission · Zero telemetry · Pure RustCrypto core",
 
   "howToUseTitle": "How to Use Sahayak",

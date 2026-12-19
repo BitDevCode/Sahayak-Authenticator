@@ -217,7 +217,10 @@ class _AddAccountScannerScreenState
     required Widget torchButton,
   }) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final overlayBorder = BorderSide(
+      color: Colors.white.withValues(alpha: 0.14),
+    );
+    final scrimColor = Colors.black.withValues(alpha: 0.68);
 
     return Column(
       children: [
@@ -230,9 +233,14 @@ class _AddAccountScannerScreenState
             ),
             child: Row(
               children: [
-                IconButton.filledTonal(
+                IconButton(
                   key: const Key('scanner_back_button'),
                   tooltip: l10n.actionBack,
+                  style: IconButton.styleFrom(
+                    backgroundColor: scrimColor,
+                    foregroundColor: Colors.white,
+                    side: overlayBorder,
+                  ),
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.arrow_back),
                 ),
@@ -240,10 +248,11 @@ class _AddAccountScannerScreenState
                 Expanded(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colorScheme.inverseSurface.withValues(alpha: 0.72),
+                      color: scrimColor,
                       borderRadius: BorderRadius.circular(
                         AppSpacing.radiusPill,
                       ),
+                      border: Border.fromBorderSide(overlayBorder),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -256,7 +265,7 @@ class _AddAccountScannerScreenState
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onInverseSurface,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -311,12 +320,11 @@ class _AddAccountScannerScreenState
                     children: [
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: colorScheme.inverseSurface.withValues(
-                            alpha: 0.76,
-                          ),
+                          color: scrimColor,
                           borderRadius: BorderRadius.circular(
                             AppSpacing.radiusCard,
                           ),
+                          border: Border.fromBorderSide(overlayBorder),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -327,7 +335,7 @@ class _AddAccountScannerScreenState
                             l10n.editorCameraHint,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onInverseSurface,
+                              color: Colors.white.withValues(alpha: 0.88),
                             ),
                           ),
                         ),
@@ -337,6 +345,7 @@ class _AddAccountScannerScreenState
                         context: context,
                         l10n: l10n,
                         isSubmitting: editorState.isSubmitting,
+                        darkOverlay: true,
                       ),
                     ],
                   ),
@@ -404,15 +413,33 @@ class _AddAccountScannerScreenState
     required BuildContext context,
     required AppLocalizations l10n,
     required bool isSubmitting,
+    bool darkOverlay = false,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isAmoled = colorScheme.surface == Colors.black;
+
+    final BorderSide dockBorder;
+    if (darkOverlay) {
+      dockBorder = BorderSide(color: Colors.white.withValues(alpha: 0.14));
+    } else if (isAmoled) {
+      dockBorder = BorderSide(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+      );
+    } else {
+      dockBorder = BorderSide.none;
+    }
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 520),
       child: Material(
-        color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.94),
-        elevation: 2,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSheet),
+        color: darkOverlay
+            ? Colors.black.withValues(alpha: 0.68)
+            : colorScheme.surfaceContainerLow,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSheet),
+          side: dockBorder,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.s12),
           child: Row(
@@ -420,6 +447,18 @@ class _AddAccountScannerScreenState
               Expanded(
                 child: FilledButton.tonalIcon(
                   key: const Key('scanner_qr_image_button'),
+                  style: darkOverlay
+                      ? FilledButton.styleFrom(
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: Colors.white.withValues(
+                            alpha: 0.08,
+                          ),
+                          disabledForegroundColor: Colors.white.withValues(
+                            alpha: 0.45,
+                          ),
+                        )
+                      : null,
                   onPressed: isSubmitting ? null : _handlePickQrImage,
                   icon: const Icon(Icons.photo_library_outlined),
                   label: Text(

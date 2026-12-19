@@ -48,8 +48,9 @@ class SettingsBackupScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _SectionHeader(title: l10n.settingsSectionSecurity),
-                  Card(
+                  _SettingsGroupCard(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SwitchListTile(
                           key: const Key('settings_biometric_switch'),
@@ -72,13 +73,11 @@ class SettingsBackupScreen extends ConsumerWidget {
                                   enabled: enabled,
                                 ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           leading: const Icon(Icons.timer_outlined),
                           title: Text(l10n.settingsAutoLockTitle),
-                          subtitle: Text(
-                            _autoLockLabel(l10n, prefs.autoLockOption),
-                          ),
+                          subtitle: Text(l10n.settingsAutoLockSubtitle),
                           trailing: DropdownButton<AutoLockOption>(
                             key: const Key('settings_auto_lock_dropdown'),
                             value: prefs.autoLockOption,
@@ -112,7 +111,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                             },
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           key: const Key('settings_change_password_tile'),
                           leading: const Icon(Icons.password_outlined),
@@ -122,7 +121,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                           enabled: isUnlocked && !backupState.isBusy,
                           onTap: () => _showChangePasswordDialog(context, ref),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         SwitchListTile(
                           key: const Key('settings_hide_codes_switch'),
                           secondary: const Icon(Icons.visibility_off_outlined),
@@ -140,7 +139,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                             );
                           },
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           key: const Key('settings_local_sync_backup_tile'),
                           leading: const Icon(Icons.sync_lock_outlined),
@@ -155,77 +154,103 @@ class SettingsBackupScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.s24),
                   _SectionHeader(title: l10n.settingsSectionAppearance),
-                  Card(
+                  _SettingsGroupCard(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
                           padding: const EdgeInsets.all(AppSpacing.s16),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
                                 l10n.settingsThemeTitle,
                                 style: theme.textTheme.titleSmall,
                               ),
                               const SizedBox(height: AppSpacing.s12),
-                              Wrap(
-                                spacing: AppSpacing.s8,
-                                runSpacing: AppSpacing.s8,
+                              Row(
                                 children: [
-                                  ChoiceChip(
-                                    key: const Key('settings_theme_system'),
-                                    label: Text(l10n.settingsThemeSystem),
-                                    selected:
-                                        prefs.themePreference ==
-                                        AppThemePreference.system,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setThemePreference(
-                                            AppThemePreference.system,
-                                          ),
+                                  Expanded(
+                                    child: _ThemeOptionButton(
+                                      key: const Key('settings_theme_system'),
+                                      icon: Icons.brightness_auto_outlined,
+                                      label: l10n.settingsThemeSystem,
+                                      selected:
+                                          prefs.themePreference ==
+                                          AppThemePreference.system,
+                                      onTap: () => unawaited(
+                                        ref
+                                            .read(
+                                              appPreferencesProvider.notifier,
+                                            )
+                                            .setThemePreference(
+                                              AppThemePreference.system,
+                                            ),
+                                      ),
                                     ),
                                   ),
-                                  ChoiceChip(
-                                    key: const Key('settings_theme_light'),
-                                    label: Text(l10n.settingsThemeLight),
-                                    selected:
-                                        prefs.themePreference ==
-                                        AppThemePreference.light,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setThemePreference(
-                                            AppThemePreference.light,
-                                          ),
+                                  const SizedBox(width: AppSpacing.s8),
+                                  Expanded(
+                                    child: _ThemeOptionButton(
+                                      key: const Key('settings_theme_light'),
+                                      icon: Icons.light_mode_outlined,
+                                      label: l10n.settingsThemeLight,
+                                      selected:
+                                          prefs.themePreference ==
+                                          AppThemePreference.light,
+                                      onTap: () => unawaited(
+                                        ref
+                                            .read(
+                                              appPreferencesProvider.notifier,
+                                            )
+                                            .setThemePreference(
+                                              AppThemePreference.light,
+                                            ),
+                                      ),
                                     ),
                                   ),
-                                  ChoiceChip(
-                                    key: const Key('settings_theme_dark'),
-                                    label: Text(l10n.settingsThemeDark),
-                                    selected:
-                                        prefs.themePreference ==
-                                        AppThemePreference.dark,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setThemePreference(
-                                            AppThemePreference.dark,
-                                          ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.s8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _ThemeOptionButton(
+                                      key: const Key('settings_theme_dark'),
+                                      icon: Icons.dark_mode_outlined,
+                                      label: l10n.settingsThemeDark,
+                                      selected:
+                                          prefs.themePreference ==
+                                          AppThemePreference.dark,
+                                      onTap: () => unawaited(
+                                        ref
+                                            .read(
+                                              appPreferencesProvider.notifier,
+                                            )
+                                            .setThemePreference(
+                                              AppThemePreference.dark,
+                                            ),
+                                      ),
                                     ),
                                   ),
-                                  ChoiceChip(
-                                    key: const Key('settings_theme_amoled'),
-                                    label: Text(l10n.settingsThemeAmoled),
-                                    selected:
-                                        prefs.themePreference ==
-                                        AppThemePreference.amoled,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setThemePreference(
-                                            AppThemePreference.amoled,
-                                          ),
+                                  const SizedBox(width: AppSpacing.s8),
+                                  Expanded(
+                                    child: _ThemeOptionButton(
+                                      key: const Key('settings_theme_amoled'),
+                                      icon: Icons.contrast_outlined,
+                                      label: l10n.settingsThemeAmoled,
+                                      selected:
+                                          prefs.themePreference ==
+                                          AppThemePreference.amoled,
+                                      onTap: () => unawaited(
+                                        ref
+                                            .read(
+                                              appPreferencesProvider.notifier,
+                                            )
+                                            .setThemePreference(
+                                              AppThemePreference.amoled,
+                                            ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -233,7 +258,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         SwitchListTile(
                           key: const Key('settings_dynamic_color_switch'),
                           secondary: const Icon(Icons.palette_outlined),
@@ -246,106 +271,119 @@ class SettingsBackupScreen extends ConsumerWidget {
                                 .setDynamicColorEnabled(enabled: enabled),
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         Padding(
                           padding: const EdgeInsets.all(AppSpacing.s16),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
                                 l10n.settingsSearchPositionTitle,
                                 style: theme.textTheme.titleSmall,
                               ),
                               const SizedBox(height: AppSpacing.s12),
-                              SegmentedButton<SearchBarPosition>(
-                                key: const Key(
-                                  'settings_search_position_selector',
-                                ),
-                                segments: [
-                                  ButtonSegment(
-                                    value: SearchBarPosition.top,
-                                    label: Text(l10n.settingsSearchPositionTop),
-                                    icon: const Icon(Icons.vertical_align_top),
+                              SizedBox(
+                                width: double.infinity,
+                                child: SegmentedButton<SearchBarPosition>(
+                                  key: const Key(
+                                    'settings_search_position_selector',
                                   ),
-                                  ButtonSegment(
-                                    value: SearchBarPosition.bottom,
-                                    label: Text(
-                                      l10n.settingsSearchPositionBottom,
+                                  segments: [
+                                    ButtonSegment(
+                                      value: SearchBarPosition.top,
+                                      label: Text(
+                                        l10n.settingsSearchPositionTop,
+                                        maxLines: 1,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.vertical_align_top,
+                                      ),
                                     ),
-                                    icon: const Icon(
-                                      Icons.vertical_align_bottom,
+                                    ButtonSegment(
+                                      value: SearchBarPosition.bottom,
+                                      label: Text(
+                                        l10n.settingsSearchPositionBottom,
+                                        maxLines: 1,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.vertical_align_bottom,
+                                      ),
                                     ),
+                                  ],
+                                  selected: {prefs.searchBarPosition},
+                                  onSelectionChanged: (selection) => unawaited(
+                                    ref
+                                        .read(appPreferencesProvider.notifier)
+                                        .setSearchBarPosition(selection.first),
                                   ),
-                                ],
-                                selected: {prefs.searchBarPosition},
-                                onSelectionChanged: (selection) => unawaited(
-                                  ref
-                                      .read(appPreferencesProvider.notifier)
-                                      .setSearchBarPosition(selection.first),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         Padding(
                           padding: const EdgeInsets.all(AppSpacing.s16),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
                                 l10n.settingsDigitStyleTitle,
                                 style: theme.textTheme.titleSmall,
                               ),
                               const SizedBox(height: AppSpacing.s12),
-                              Wrap(
-                                spacing: AppSpacing.s8,
-                                runSpacing: AppSpacing.s8,
-                                children: [
-                                  ChoiceChip(
-                                    key: const Key(
-                                      'settings_digit_style_grouped',
-                                    ),
-                                    label: Text(l10n.settingsDigitStyleGrouped),
-                                    selected:
-                                        prefs.digitStyle ==
-                                        OtpDigitStyle.grouped,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setDigitStyle(OtpDigitStyle.grouped),
-                                    ),
-                                  ),
-                                  ChoiceChip(
-                                    key: const Key(
-                                      'settings_digit_style_continuous',
-                                    ),
-                                    label: Text(
-                                      l10n.settingsDigitStyleContinuous,
-                                    ),
-                                    selected:
-                                        prefs.digitStyle ==
-                                        OtpDigitStyle.continuous,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setDigitStyle(
-                                            OtpDigitStyle.continuous,
+                              SizedBox(
+                                width: double.infinity,
+                                child: SegmentedButton<OtpDigitStyle>(
+                                  showSelectedIcon: false,
+                                  segments: [
+                                    ButtonSegment(
+                                      value: OtpDigitStyle.grouped,
+                                      label: KeyedSubtree(
+                                        key: const Key(
+                                          'settings_digit_style_grouped',
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            l10n.settingsDigitStyleGrouped,
+                                            maxLines: 1,
                                           ),
+                                        ),
+                                      ),
                                     ),
+                                    ButtonSegment(
+                                      value: OtpDigitStyle.continuous,
+                                      label: KeyedSubtree(
+                                        key: const Key(
+                                          'settings_digit_style_continuous',
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            l10n.settingsDigitStyleContinuous,
+                                            maxLines: 1,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  selected: {prefs.digitStyle},
+                                  onSelectionChanged: (selection) => unawaited(
+                                    ref
+                                        .read(appPreferencesProvider.notifier)
+                                        .setDigitStyle(selection.first),
                                   ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           leading: const Icon(Icons.sort_by_alpha_outlined),
                           title: Text(l10n.settingsSortOrderTitle),
-                          subtitle: Text(
-                            _sortOrderLabel(l10n, prefs.sortOrder),
-                          ),
+                          subtitle: Text(l10n.settingsSortOrderSubtitle),
                           trailing: DropdownButton<AccountSortOrder>(
                             key: const Key('settings_sort_order_dropdown'),
                             value: prefs.sortOrder,
@@ -375,57 +413,65 @@ class SettingsBackupScreen extends ConsumerWidget {
                             },
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         Padding(
                           padding: const EdgeInsets.all(AppSpacing.s16),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
                                 l10n.settingsDensityTitle,
                                 style: theme.textTheme.titleSmall,
                               ),
                               const SizedBox(height: AppSpacing.s12),
-                              Wrap(
-                                spacing: AppSpacing.s8,
-                                runSpacing: AppSpacing.s8,
-                                children: [
-                                  ChoiceChip(
-                                    key: const Key(
-                                      'settings_density_comfortable',
-                                    ),
-                                    label: Text(
-                                      l10n.settingsDensityComfortable,
-                                    ),
-                                    selected:
-                                        prefs.cardDensity ==
-                                        CardDensity.comfortable,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setCardDensity(
-                                            CardDensity.comfortable,
+                              SizedBox(
+                                width: double.infinity,
+                                child: SegmentedButton<CardDensity>(
+                                  showSelectedIcon: false,
+                                  segments: [
+                                    ButtonSegment(
+                                      value: CardDensity.comfortable,
+                                      label: KeyedSubtree(
+                                        key: const Key(
+                                          'settings_density_comfortable',
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            l10n.settingsDensityComfortable,
+                                            maxLines: 1,
                                           ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  ChoiceChip(
-                                    key: const Key('settings_density_compact'),
-                                    label: Text(l10n.settingsDensityCompact),
-                                    selected:
-                                        prefs.cardDensity ==
-                                        CardDensity.compact,
-                                    onSelected: (_) => unawaited(
-                                      ref
-                                          .read(appPreferencesProvider.notifier)
-                                          .setCardDensity(CardDensity.compact),
+                                    ButtonSegment(
+                                      value: CardDensity.compact,
+                                      label: KeyedSubtree(
+                                        key: const Key(
+                                          'settings_density_compact',
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            l10n.settingsDensityCompact,
+                                            maxLines: 1,
+                                          ),
+                                        ),
+                                      ),
                                     ),
+                                  ],
+                                  selected: {prefs.cardDensity},
+                                  onSelectionChanged: (selection) => unawaited(
+                                    ref
+                                        .read(appPreferencesProvider.notifier)
+                                        .setCardDensity(selection.first),
                                   ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         SwitchListTile(
                           key: const Key('settings_animate_code_switch'),
                           secondary: const Icon(Icons.animation_outlined),
@@ -443,8 +489,9 @@ class SettingsBackupScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.s24),
                   _SectionHeader(title: l10n.settingsSectionManageData),
-                  Card(
+                  _SettingsGroupCard(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ListTile(
                           key: const Key('settings_export_backup_tile'),
@@ -455,7 +502,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                           enabled: isUnlocked && !backupState.isBusy,
                           onTap: () => _showExportDialog(context, ref),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           key: const Key('settings_import_backup_tile'),
                           leading: const Icon(Icons.file_download_outlined),
@@ -474,8 +521,9 @@ class SettingsBackupScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.s24),
                   _SectionHeader(title: l10n.settingsSectionSupport),
-                  Card(
+                  _SettingsGroupCard(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ListTile(
                           key: const Key('settings_how_to_use_tile'),
@@ -486,7 +534,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                           onTap: () =>
                               unawaited(context.push('/settings/how-to-use')),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           key: const Key('settings_feedback_tile'),
                           leading: const Icon(Icons.bug_report_outlined),
@@ -499,7 +547,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                             url: sahayakIssuesUrl,
                           ),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           key: const Key('settings_copy_diagnostics_tile'),
                           leading: const Icon(Icons.info_outline),
@@ -518,8 +566,9 @@ class SettingsBackupScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.s24),
                   _SectionHeader(title: l10n.settingsSectionShare),
-                  Card(
+                  _SettingsGroupCard(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ListTile(
                           key: const Key('settings_invite_friend_tile'),
@@ -529,7 +578,7 @@ class SettingsBackupScreen extends ConsumerWidget {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => _inviteFriend(context, ref),
                         ),
-                        const Divider(height: 1),
+                        const _SettingsDivider(),
                         ListTile(
                           key: const Key('settings_rate_star_tile'),
                           leading: const Icon(Icons.star_outline),
@@ -547,10 +596,10 @@ class SettingsBackupScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.s24),
                   _SectionHeader(title: l10n.settingsSectionAbout),
-                  Card(
+                  _SettingsGroupCard(
                     child: ListTile(
                       leading: const Icon(Icons.verified_user_outlined),
-                      title: Text(l10n.settingsAboutTitle),
+                      title: Text(l10n.settingsAboutTitle(kSahayakAppVersion)),
                       subtitle: Text(l10n.settingsAboutSubtitle),
                     ),
                   ),
@@ -563,21 +612,6 @@ class SettingsBackupScreen extends ConsumerWidget {
       ),
     );
   }
-
-  String _autoLockLabel(AppLocalizations l10n, AutoLockOption option) =>
-      switch (option) {
-        AutoLockOption.immediate => l10n.settingsAutoLockImmediate,
-        AutoLockOption.thirtySeconds => l10n.settingsAutoLock30Sec,
-        AutoLockOption.oneMinute => l10n.settingsAutoLock1Min,
-        AutoLockOption.fiveMinutes => l10n.settingsAutoLock5Min,
-      };
-
-  String _sortOrderLabel(AppLocalizations l10n, AccountSortOrder order) =>
-      switch (order) {
-        AccountSortOrder.issuerAsc => l10n.settingsSortIssuerAsc,
-        AccountSortOrder.issuerDesc => l10n.settingsSortIssuerDesc,
-        AccountSortOrder.accountAsc => l10n.settingsSortAccountAsc,
-      };
 
   Future<void> _openExternalLink({
     required BuildContext context,
@@ -912,6 +946,133 @@ class _ChangeMasterPasswordDialogState
         TextButton(onPressed: _cancel, child: Text(l10n.actionCancel)),
         FilledButton(onPressed: _submit, child: Text(l10n.actionSave)),
       ],
+    );
+  }
+}
+
+class _SettingsGroupCard extends StatelessWidget {
+  const _SettingsGroupCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isAmoled = colorScheme.surface == Colors.black;
+
+    return Card(
+      color: colorScheme.surfaceContainerLow,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+        side: isAmoled
+            ? BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+              )
+            : BorderSide.none,
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SettingsDivider extends StatelessWidget {
+  const _SettingsDivider();
+
+  @override
+  Widget build(BuildContext context) => Divider(
+    height: 1,
+    thickness: 1,
+    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.25),
+  );
+}
+
+class _ThemeOptionButton extends StatelessWidget {
+  const _ThemeOptionButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isAmoled = colorScheme.surface == Colors.black;
+
+    final backgroundColor = selected
+        ? colorScheme.secondaryContainer
+        : colorScheme.surfaceContainer;
+    final foregroundColor = selected
+        ? colorScheme.onSecondaryContainer
+        : colorScheme.onSurfaceVariant;
+    final BorderSide borderSide;
+    if (selected) {
+      borderSide = BorderSide(
+        color: colorScheme.primary.withValues(alpha: 0.45),
+      );
+    } else if (isAmoled) {
+      borderSide = BorderSide(
+        color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+      );
+    } else {
+      borderSide = BorderSide.none;
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: backgroundColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+          side: borderSide,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s12,
+                vertical: AppSpacing.s8,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: foregroundColor),
+                  const SizedBox(width: AppSpacing.s8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: foregroundColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

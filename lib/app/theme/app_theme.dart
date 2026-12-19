@@ -6,16 +6,16 @@ import 'package:sahayak/app/theme/app_spacing.dart';
 ///
 /// Enforces:
 /// - 60-30-10 color hierarchy (dominant base surface, structural cards/chrome,
-///   focused teal-slate accent for primary CTAs and active states).
+///   focused slate-indigo accent for primary CTAs and active states).
 /// - System Light, System Dark, AMOLED True-Black, and Material You Dynamic Color.
 /// - Clear typographic weight hierarchy (400 body, 500 metadata/nav, 600 titles/CTAs,
 ///   700 headings/OTP codes) + tabular monospace figures (`tnum`) for OTP digits.
 /// - Minimum 48x48dp interactive touch targets across controls.
 abstract final class AppTheme {
-  static const Color _seedColor = Color(0xFF0F766E);
+  static const Color _seedColor = Color(0xFF3B5BDB);
   static const Color _amoledSurface = Color(0xFF000000);
-  static const Color _amoledSurfaceContainer = Color(0xFF0E1212);
-  static const Color _amoledSurfaceContainerHigh = Color(0xFF161C1C);
+  static const Color _amoledSurfaceContainer = Color(0xFF0E1116);
+  static const Color _amoledSurfaceContainerHigh = Color(0xFF161B22);
 
   static ThemeData light({ColorScheme? dynamicScheme}) {
     final scheme = dynamicScheme ?? ColorScheme.fromSeed(seedColor: _seedColor);
@@ -42,7 +42,7 @@ abstract final class AppTheme {
             surfaceContainerHighest: _amoledSurfaceContainerHigh,
           )
         : base;
-    return _buildTheme(scheme);
+    return _buildTheme(scheme, amoledBlack: amoledBlack);
   }
 
   /// Monospace tabular-figure text style for OTP verification codes.
@@ -71,7 +71,7 @@ abstract final class AppTheme {
     );
   }
 
-  static ThemeData _buildTheme(ColorScheme scheme) {
+  static ThemeData _buildTheme(ColorScheme scheme, {bool amoledBlack = false}) {
     final baseText = scheme.brightness == Brightness.dark
         ? Typography.material2021().white
         : Typography.material2021().black;
@@ -112,8 +112,17 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
-          side: BorderSide(color: scheme.outlineVariant),
+          side: amoledBlack
+              ? BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.35),
+                )
+              : BorderSide.none,
         ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant.withValues(alpha: 0.25),
+        thickness: 1,
+        space: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

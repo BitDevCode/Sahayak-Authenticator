@@ -1,8 +1,11 @@
 import 'package:sahayak/core/platform/android_security_channel.dart';
 import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
 
-/// Current application version matching `pubspec.yaml`.
-const String sahayakAppVersion = '1.0.0+1';
+/// Semantic application version displayed in UI and bug-report diagnostics.
+const String kSahayakAppVersion = '1.0.1';
+
+/// Full application version string with build metadata for diagnostics.
+const String sahayakAppVersion = '$kSahayakAppVersion+1';
 
 /// Public open-source repository URL.
 const String sahayakRepositoryUrl =

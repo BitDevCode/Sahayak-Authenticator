@@ -11,6 +11,7 @@ import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/data/qr_image_decoder.dart';
 import 'package:sahayak/features/account_editor/presentation/widgets/qr_camera_scanner_view.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
+import 'package:sahayak/features/settings_backup/domain/diagnostic_info.dart';
 import 'package:sahayak/features/settings_backup/presentation/app_preferences_controller.dart';
 import 'package:sahayak/features/vault_home/presentation/widgets/countdown_ring.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -750,7 +751,7 @@ void main() {
 
       final copied = security.lastCopiedPlainText;
       expect(copied, isNotNull);
-      expect(copied, contains('App Version: 1.0.0+1'));
+      expect(copied, contains('App Version: $sahayakAppVersion'));
       expect(copied, contains('Android SDK: API 34'));
       expect(copied, contains('Primary ABI: arm64-v8a'));
       expect(copied, isNot(contains('PrivateBank')));
