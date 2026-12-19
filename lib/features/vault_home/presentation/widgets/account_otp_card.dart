@@ -498,10 +498,7 @@ class _AnimatedOtpCodeTextState extends State<_AnimatedOtpCodeText>
 
 @immutable
 final class _IssuerAvatarTone {
-  const _IssuerAvatarTone({
-    required this.background,
-    required this.foreground,
-  });
+  const _IssuerAvatarTone({required this.background, required this.foreground});
 
   final Color background;
   final Color foreground;
