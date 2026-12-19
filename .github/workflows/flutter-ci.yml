@@ -55,17 +55,24 @@ jobs:
 
       - name: Format check (hand-written Dart sources & tests)
         run: |
-          dart format --output=none --set-exit-if-changed \
-            lib/main.dart \
-            lib/app \
-            lib/core/errors \
-            lib/core/ffi/vault_models.dart \
-            lib/core/ffi/vault_bridge_client.dart \
-            lib/core/lifecycle \
-            lib/core/platform \
-            lib/core/providers \
-            lib/features \
+          PATHS=(
+            lib/main.dart
+            lib/app
+            lib/core/errors
+            lib/core/ffi/vault_models.dart
+            lib/core/ffi/vault_bridge_client.dart
+            lib/core/lifecycle
+            lib/core/platform
+            lib/core/providers
+            lib/features
             test
+          )
+          if ! dart format --output=none --set-exit-if-changed "${PATHS[@]}"; then
+            echo "::error::Dart formatting check failed. Exact diff below:"
+            dart format "${PATHS[@]}"
+            git diff -- "${PATHS[@]}"
+            exit 1
+          fi
 
   android-kotlin-tests:
     name: Android Kotlin Security Bridge JVM Unit Tests
