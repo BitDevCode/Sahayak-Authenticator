@@ -437,12 +437,8 @@ fn failed_atomic_write_leaves_in_memory_account_state_unchanged() -> TestResult 
     // Subsequent HOTP advance on the valid vault path must advance to counter 6
     // (neither skipping to 7 nor reusing counter 5).
     let next_hotp = svc.increment_hotp_counter(&vault_path, hotp_acc.id, 1_765_000_105)?;
-    let expected_code_6 = sahayak_core::otp::hotp::generate_hotp(
-        b"12345678901234567890",
-        6,
-        HashAlgorithm::Sha1,
-        6,
-    )?;
+    let expected_code_6 =
+        sahayak_core::otp::hotp::generate_hotp(b"12345678901234567890", 6, HashAlgorithm::Sha1, 6)?;
     assert_eq!(next_hotp.raw_code, expected_code_6);
     let hotp_after_recovery = svc
         .list_accounts()?

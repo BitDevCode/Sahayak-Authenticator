@@ -42,7 +42,7 @@ jobs:
         uses: taiki-e/install-action@cargo-audit
 
       - name: Clippy lint (workspace)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Android JNI Cross-check
         working-directory: rust
@@ -52,10 +52,10 @@ jobs:
           export CC_aarch64_linux_android="$TOOLCHAIN_BIN/aarch64-linux-android26-clang"
           export AR_aarch64_linux_android="$TOOLCHAIN_BIN/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN_BIN/aarch64-linux-android26-clang"
-          cargo clippy --package sahayak-bridge --target aarch64-linux-android --lib -- -D warnings
+          cargo clippy --locked --package sahayak-bridge --target aarch64-linux-android --lib -- -D warnings
 
       - name: Unit & integration tests (workspace)
-        run: cargo test --workspace --all-targets -- --nocapture
+        run: cargo test --locked --workspace --all-targets -- --nocapture
 
       - name: Security audit
         run: cargo audit

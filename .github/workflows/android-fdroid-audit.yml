@@ -115,7 +115,7 @@ jobs:
             -t armeabi-v7a \
             -t x86_64 \
             -o ../android/app/src/main/jniLibs \
-            build --release --package sahayak-bridge --features frb-generated
+            build --locked --release --package sahayak-bridge --features frb-generated
           ls -lh ../android/app/src/main/jniLibs/*/libsahayak_bridge.so
 
       - name: Verify exported FRB & JNI symbols in compiled libsahayak_bridge.so
