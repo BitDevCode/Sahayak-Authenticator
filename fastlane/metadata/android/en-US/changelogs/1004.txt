@@ -1,0 +1,5 @@
+- Fixed Android APK versionCode/versionName packaging and reproducible lockfile builds
+- Added error feedback on copy, pin, HOTP, and delete; guarded concurrent HOTP advances
+- Reset 30s auto-lock timer on keyboard typing; clarified cleared-secret retry UX
+- Added startup error recovery screen and release-safe offline error handling
+- Fixed multi-column card overflow at 2x text, TalkBack countdown semantics, and reduced motion
