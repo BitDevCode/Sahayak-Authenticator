@@ -1599,7 +1599,7 @@ void main() {
         tester,
         bridge: bridge,
         security: security,
-        initialPrefs: const {'sahayak_pref_auto_lock': 'thirtySeconds'},
+        initialPrefs: const {'sahayak_pref_auto_lock_option': 'thirtySeconds'},
       );
 
       final container = ProviderScope.containerOf(
@@ -1714,6 +1714,151 @@ void main() {
       await tester.tap(find.byKey(const Key('startup_retry_button')));
       await tester.pumpAndSettle();
       expect(find.text('Bootstrapped Ready'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Multi-column VaultHome cards render compact and comfortable densities with tags and HOTP at widths 600 and 840 and 1.0x/2.0x text scale without overflow',
+    (tester) async {
+      addTearDown(tester.view.reset);
+
+      const accounts = [
+        AccountSummary(
+          id: 'acc-hotp',
+          issuer: 'Hardware Security Key',
+          accountName: 'admin-recovery@example.org',
+          otpType: VaultOtpType.hotp,
+          algorithm: VaultHashAlgorithm.sha1,
+          digits: 6,
+          period: 30,
+          counter: 42,
+          tags: ['Hardware', 'Finance', 'Recovery', 'Work'],
+          pinned: true,
+          updatedAt: 1765000000,
+        ),
+        AccountSummary(
+          id: 'acc-totp',
+          issuer: 'GitHub Enterprise',
+          accountName: 'bitdevcode@example.org',
+          otpType: VaultOtpType.totp,
+          algorithm: VaultHashAlgorithm.sha256,
+          digits: 8,
+          period: 30,
+          counter: 0,
+          tags: ['Work', 'Engineering', 'Production'],
+          pinned: false,
+          updatedAt: 1765000000,
+        ),
+      ];
+
+      for (final width in [600.0, 840.0]) {
+        for (final textScale in [1.0, 2.0]) {
+          for (final densityIndex in [0, 1]) {
+            tester.view.physicalSize = Size(width, 1000);
+            tester.view.devicePixelRatio = 1.0;
+
+            final bridge = FakeVaultBridgeClient(
+              exists: true,
+              isUnlocked: true,
+              initialAccounts: accounts,
+            );
+            final security = FakeAndroidSecurityChannel();
+
+            await pumpApp(
+              tester,
+              bridge: bridge,
+              security: security,
+              textScale: textScale,
+              initialPrefs: {'sahayak_pref_card_density': densityIndex},
+            );
+
+            expect(
+              tester.takeException(),
+              isNull,
+              reason:
+                  'Unexpected layout/overflow exception at width=$width, '
+                  'textScale=$textScale, densityIndex=$densityIndex',
+            );
+            expect(find.text('HOTP · Counter 42'), findsOneWidget);
+            expect(find.text('Recovery'), findsOneWidget);
+          }
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'AccountOtpCard honors MediaQuery.disableAnimations for copied pill and code-change animations',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+
+      var nowUnixS = 1765000029;
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        dynamicTotpCodes: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-1',
+            issuer: 'GitHub',
+            accountName: 'dev@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+
+      await pumpApp(
+        tester,
+        bridge: bridge,
+        security: security,
+        clock: () => nowUnixS,
+      );
+
+      // Copied pill AnimatedSwitcher uses Duration.zero when disableAnimations is true.
+      await tester.tap(find.byKey(const Key('account_card_acc-1')));
+      await tester.pump();
+      final switcher = tester.widget<AnimatedSwitcher>(
+        find.descendant(
+          of: find.byKey(const Key('account_card_acc-1')),
+          matching: find.byType(AnimatedSwitcher),
+        ),
+      );
+      expect(switcher.duration, Duration.zero);
+      expect(
+        find.byKey(const Key('account_copied_pill_acc-1')),
+        findsOneWidget,
+      );
+
+      // Roll over TOTP period: code updates without FadeTransition/SlideTransition.
+      nowUnixS = 1765000030;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_card_acc-1')),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_card_acc-1')),
+          matching: find.byType(SlideTransition),
+        ),
+        findsNothing,
+      );
     },
   );
 }

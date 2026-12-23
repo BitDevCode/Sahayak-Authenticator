@@ -427,6 +427,25 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                                         AppSpacing.compactMaxWidth
                                     ? 2
                                     : 1);
+                          Widget buildCard(AccountOtpView item) {
+                            final isMasked =
+                                hideCodes &&
+                                !revealedIds.contains(item.account.id);
+                            return AccountOtpCard(
+                              item: item,
+                              syncedAtUnixS: homeState.syncedAtUnixS,
+                              isMasked: isMasked,
+                              compact: compact,
+                              digitStyle: prefs.digitStyle,
+                              animateCodeChange: prefs.animateCodeChange,
+                              justCopied: _copiedAccountId == item.account.id,
+                              onTap: () => _onCardTap(item, isMasked),
+                              onLongPress: () => _openAccountActions(item),
+                              onIncrementHotp: () =>
+                                  unawaited(_advanceHotp(item.account)),
+                            );
+                          }
+
                           if (columns == 1) {
                             return ListView.separated(
                               padding: const EdgeInsets.fromLTRB(
@@ -438,61 +457,41 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                               itemCount: visibleItems.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(height: AppSpacing.s12),
-                              itemBuilder: (context, index) {
-                                final item = visibleItems[index];
-                                final isMasked =
-                                    hideCodes &&
-                                    !revealedIds.contains(item.account.id);
-                                return AccountOtpCard(
-                                  item: item,
-                                  syncedAtUnixS: homeState.syncedAtUnixS,
-                                  isMasked: isMasked,
-                                  compact: compact,
-                                  digitStyle: prefs.digitStyle,
-                                  animateCodeChange: prefs.animateCodeChange,
-                                  justCopied:
-                                      _copiedAccountId == item.account.id,
-                                  onTap: () => _onCardTap(item, isMasked),
-                                  onLongPress: () => _openAccountActions(item),
-                                  onIncrementHotp: () =>
-                                      unawaited(_advanceHotp(item.account)),
-                                );
-                              },
+                              itemBuilder: (context, index) =>
+                                  buildCard(visibleItems[index]),
                             );
                           }
 
-                          return GridView.builder(
+                          final rowCount =
+                              (visibleItems.length + columns - 1) ~/ columns;
+                          return ListView.separated(
                             padding: const EdgeInsets.fromLTRB(
                               AppSpacing.s16,
                               AppSpacing.s8,
                               AppSpacing.s16,
                               AppSpacing.s64 + AppSpacing.s24,
                             ),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  mainAxisSpacing: AppSpacing.s12,
-                                  crossAxisSpacing: AppSpacing.s12,
-                                  mainAxisExtent: compact ? 164 : 192,
-                                ),
-                            itemCount: visibleItems.length,
-                            itemBuilder: (context, index) {
-                              final item = visibleItems[index];
-                              final isMasked =
-                                  hideCodes &&
-                                  !revealedIds.contains(item.account.id);
-                              return AccountOtpCard(
-                                item: item,
-                                syncedAtUnixS: homeState.syncedAtUnixS,
-                                isMasked: isMasked,
-                                compact: compact,
-                                digitStyle: prefs.digitStyle,
-                                animateCodeChange: prefs.animateCodeChange,
-                                justCopied: _copiedAccountId == item.account.id,
-                                onTap: () => _onCardTap(item, isMasked),
-                                onLongPress: () => _openAccountActions(item),
-                                onIncrementHotp: () =>
-                                    unawaited(_advanceHotp(item.account)),
+                            itemCount: rowCount,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: AppSpacing.s12),
+                            itemBuilder: (context, rowIndex) {
+                              final start = rowIndex * columns;
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var col = 0; col < columns; col++) ...[
+                                    if (col > 0)
+                                      const SizedBox(width: AppSpacing.s12),
+                                    if (start + col < visibleItems.length)
+                                      Expanded(
+                                        child: buildCard(
+                                          visibleItems[start + col],
+                                        ),
+                                      )
+                                    else
+                                      const Spacer(),
+                                  ],
+                                ],
                               );
                             },
                           );

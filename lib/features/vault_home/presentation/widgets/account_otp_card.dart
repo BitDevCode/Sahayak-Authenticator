@@ -73,6 +73,7 @@ class AccountOtpCard extends StatelessWidget {
       isDark ? avatar.darkForegroundArgb : avatar.lightForegroundArgb,
     );
     final isAmoled = colorScheme.surface == Colors.black;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return Semantics(
       container: true,
@@ -245,7 +246,9 @@ class AccountOtpCard extends StatelessWidget {
                             ),
                       excludeSemantics: true,
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
+                        duration: disableAnimations
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
                         switchInCurve: Curves.easeOutCubic,
                         switchOutCurve: Curves.easeInCubic,
                         child: justCopied && !isMasked
@@ -526,7 +529,7 @@ class _AnimatedOtpCodeTextState extends State<_AnimatedOtpCodeText>
   @override
   void didUpdateWidget(covariant _AnimatedOtpCodeText oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.animateCodeChange) {
+    if (!widget.animateCodeChange || MediaQuery.disableAnimationsOf(context)) {
       _controller.value = 1;
       return;
     }
@@ -544,7 +547,7 @@ class _AnimatedOtpCodeTextState extends State<_AnimatedOtpCodeText>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.animateCodeChange) {
+    if (!widget.animateCodeChange || MediaQuery.disableAnimationsOf(context)) {
       return widget.child;
     }
     return FadeTransition(
