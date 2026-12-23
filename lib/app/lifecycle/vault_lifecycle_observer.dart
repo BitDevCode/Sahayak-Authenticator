@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sahayak/core/lifecycle/external_picker_guard.dart';
 import 'package:sahayak/core/lifecycle/user_activity_provider.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_controller.dart';
@@ -10,71 +11,6 @@ import 'package:sahayak/features/auth_lock/presentation/vault_session_controller
 import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
 import 'package:sahayak/features/settings_backup/presentation/app_preferences_controller.dart';
 import 'package:sahayak/features/vault_home/presentation/vault_home_controller.dart';
-
-/// Reference-counted state tracking app-initiated Android system picker flows
-/// (SAF document picker and Photo Picker) so immediate auto-lock is deferred
-/// within a strict monotonic timeout while awaiting the picker result.
-@immutable
-final class ExternalPickerGuardState {
-  const ExternalPickerGuardState({
-    this.activeCount = 0,
-    this.startedAtElapsedMs,
-  });
-
-  final int activeCount;
-  final int? startedAtElapsedMs;
-
-  bool get isInFlight => activeCount > 0;
-}
-
-final externalPickerInFlightProvider =
-    NotifierProvider<ExternalPickerGuardNotifier, ExternalPickerGuardState>(
-      ExternalPickerGuardNotifier.new,
-    );
-
-final class ExternalPickerGuardNotifier
-    extends Notifier<ExternalPickerGuardState> {
-  static const Duration maxExternalPickerDuration = Duration(minutes: 2);
-
-  @override
-  ExternalPickerGuardState build() => const ExternalPickerGuardState();
-
-  /// Marks an app-initiated picker in flight synchronously before invoking
-  /// [action], captures the monotonic start timestamp, and always decrements
-  /// the reference count in `finally`.
-  Future<T> runGuarded<T>(Future<T> Function() action) async {
-    final nextCount = state.activeCount + 1;
-    state = ExternalPickerGuardState(
-      activeCount: nextCount,
-      startedAtElapsedMs: state.startedAtElapsedMs,
-    );
-
-    try {
-      if (nextCount == 1) {
-        final startedAt = await ref
-            .read(androidSecurityChannelProvider)
-            .getElapsedRealtimeMs();
-        if (ref.mounted &&
-            state.activeCount > 0 &&
-            state.startedAtElapsedMs == null) {
-          state = ExternalPickerGuardState(
-            activeCount: state.activeCount,
-            startedAtElapsedMs: startedAt,
-          );
-        }
-      }
-      return await action();
-    } finally {
-      if (ref.mounted) {
-        final remaining = state.activeCount > 0 ? state.activeCount - 1 : 0;
-        state = ExternalPickerGuardState(
-          activeCount: remaining,
-          startedAtElapsedMs: remaining > 0 ? state.startedAtElapsedMs : null,
-        );
-      }
-    }
-  }
-}
 
 /// Strict teardown helper that:
 /// 1. Stops all OTP countdown timers and in-flight refresh callbacks FIRST.
