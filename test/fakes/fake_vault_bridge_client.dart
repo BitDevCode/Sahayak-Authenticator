@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:sahayak/core/errors/app_failure.dart';
@@ -39,6 +40,11 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
   final List<String> callLog = <String>[];
   List<String>? sharedOrderLog;
   AppFailure? nextDisableBiometricSlotFailure;
+  Object? nextUpdateMetadataError;
+  Object? nextIncrementHotpError;
+  Object? nextSoftDeleteError;
+  Object? nextAddManualError;
+  Completer<void>? incrementHotpCompleter;
   RestorePreview nextRestorePreview = const RestorePreview(
     incomingTotal: 1,
     newAccounts: 1,
@@ -191,6 +197,14 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
     required String accountId,
     required int nowUnixS,
   }) async {
+    if (incrementHotpCompleter != null) {
+      await incrementHotpCompleter!.future;
+    }
+    final err = nextIncrementHotpError;
+    if (err != null) {
+      nextIncrementHotpError = null;
+      throw err;
+    }
     if (!isUnlocked) throw const VaultLockedFailure();
     final idx = accounts.indexWhere((a) => a.id == accountId);
     if (idx < 0) throw const AccountNotFoundFailure();
@@ -279,6 +293,11 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
     required ManualAccountRequest input,
     required int nowUnixS,
   }) async {
+    final err = nextAddManualError;
+    if (err != null) {
+      nextAddManualError = null;
+      throw err;
+    }
     if (!isUnlocked) throw const VaultLockedFailure();
     if (!validateBase32Secret(rawSecret: input.secretBase32)) {
       throw const InvalidBase32SecretFailure();
@@ -306,6 +325,11 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
     required AccountMetadataUpdate input,
     required int nowUnixS,
   }) async {
+    final err = nextUpdateMetadataError;
+    if (err != null) {
+      nextUpdateMetadataError = null;
+      throw err;
+    }
     if (!isUnlocked) throw const VaultLockedFailure();
     final idx = accounts.indexWhere((a) => a.id == input.id);
     if (idx < 0) throw const AccountNotFoundFailure();
@@ -333,6 +357,11 @@ final class FakeVaultBridgeClient implements VaultBridgeClient {
     required String accountId,
     required int nowUnixS,
   }) async {
+    final err = nextSoftDeleteError;
+    if (err != null) {
+      nextSoftDeleteError = null;
+      throw err;
+    }
     if (!isUnlocked) throw const VaultLockedFailure();
     accounts.removeWhere((a) => a.id == accountId);
   }
@@ -484,6 +513,7 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
   String? lastOpenedUrl;
   String? lastSharedText;
   String? lastSharedSubject;
+  Object? nextCopySensitiveOtpError;
   int clearClipboardCallCount = 0;
   final List<String> callLog = <String>[];
   final List<String> cleanedAliases = <String>[];
@@ -496,6 +526,11 @@ final class FakeAndroidSecurityChannel implements AndroidSecurityChannel {
     required String label,
     int clearAfterMs = 30000,
   }) async {
+    final err = nextCopySensitiveOtpError;
+    if (err != null) {
+      nextCopySensitiveOtpError = null;
+      throw err;
+    }
     lastCopiedCode = code;
     callLog.add('copySensitiveOtp:$code');
   }

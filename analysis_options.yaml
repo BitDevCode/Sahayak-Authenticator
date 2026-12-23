@@ -9,6 +9,8 @@ analyzer:
     - "lib/core/ffi/frb_generated*.dart"
     - "lib/core/ffi/api/**"
     - "lib/l10n/generated/**"
+    - build/**
+    - android/**
 
 linter:
   rules:

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/lifecycle/user_activity_provider.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_controller.dart';
 import 'package:sahayak/l10n/generated/app_localizations.dart';
 
@@ -37,12 +38,14 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
   final _tagsController = TextEditingController();
   final _periodController = TextEditingController(text: '30');
   final _counterController = TextEditingController(text: '0');
+  final _secretFocusNode = FocusNode();
 
   VaultOtpType _otpType = VaultOtpType.totp;
   VaultHashAlgorithm _algorithm = VaultHashAlgorithm.sha1;
   int _digits = 6;
   bool _showAdvanced = false;
   bool _pinned = false;
+  bool _secretClearedAfterFailure = false;
 
   bool get _isEditing => widget.editingAccount != null;
 
@@ -70,9 +73,14 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     _accountNameController.dispose();
     _secretController.dispose();
     _tagsController.dispose();
+    _secretFocusNode.dispose();
     _periodController.dispose();
     _counterController.dispose();
     super.dispose();
+  }
+
+  void _recordUserActivity() {
+    ref.read(userActivitySignalProvider.notifier).recordUserActivity();
   }
 
   Future<void> _pasteSecretFromClipboard() async {
@@ -86,6 +94,9 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       text: normalized,
       selection: TextSelection.collapsed(offset: normalized.length),
     );
+    if (_secretClearedAfterFailure) {
+      setState(() => _secretClearedAfterFailure = false);
+    }
     ref
         .read(accountEditorControllerProvider.notifier)
         .validateBase32Live(normalized);
@@ -143,7 +154,10 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     if (!mounted) return;
     if (added != null) {
       Navigator.of(context).pop(true);
+      return;
     }
+    setState(() => _secretClearedAfterFailure = true);
+    _secretFocusNode.requestFocus();
   }
 
   @override
@@ -176,11 +190,26 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
                 color: colorScheme.errorContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.s12),
-                  child: Text(
-                    editorState.failure!.localizedMessage(l10n),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onErrorContainer,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        editorState.failure!.localizedMessage(l10n),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onErrorContainer,
+                        ),
+                      ),
+                      if (_secretClearedAfterFailure && !_isEditing) ...[
+                        const SizedBox(height: AppSpacing.s4),
+                        Text(
+                          l10n.editorSecretClearedOnFailureNote,
+                          key: const Key('editor_secret_cleared_notice'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
@@ -255,6 +284,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             controller: _issuerController,
             enabled: !editorState.isSubmitting,
             textInputAction: TextInputAction.next,
+            onChanged: (_) => _recordUserActivity(),
             decoration: _filledDecoration(
               colorScheme,
               labelText: l10n.editorIssuerLabel,
@@ -271,6 +301,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             controller: _accountNameController,
             enabled: !editorState.isSubmitting,
             textInputAction: TextInputAction.next,
+            onChanged: (_) => _recordUserActivity(),
             decoration: _filledDecoration(
               colorScheme,
               labelText: l10n.editorAccountNameLabel,
@@ -286,6 +317,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             TextFormField(
               key: const Key('editor_secret_field'),
               controller: _secretController,
+              focusNode: _secretFocusNode,
               enabled: !editorState.isSubmitting,
               autocorrect: false,
               enableSuggestions: false,
@@ -302,6 +334,10 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
               ),
               inputFormatters: [_Base32InputFormatter()],
               onChanged: (value) {
+                _recordUserActivity();
+                if (_secretClearedAfterFailure && value.isNotEmpty) {
+                  setState(() => _secretClearedAfterFailure = false);
+                }
                 ref
                     .read(accountEditorControllerProvider.notifier)
                     .validateBase32Live(value);
@@ -360,6 +396,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
             key: const Key('editor_tags_field'),
             controller: _tagsController,
             enabled: !editorState.isSubmitting,
+            onChanged: (_) => _recordUserActivity(),
             decoration: _filledDecoration(
               colorScheme,
               labelText: l10n.editorTagsLabel,
@@ -446,6 +483,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
                 TextFormField(
                   controller: _periodController,
                   keyboardType: TextInputType.number,
+                  onChanged: (_) => _recordUserActivity(),
                   decoration: InputDecoration(
                     labelText: l10n.editorPeriodLabel,
                   ),
@@ -461,6 +499,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
                 TextFormField(
                   controller: _counterController,
                   keyboardType: TextInputType.number,
+                  onChanged: (_) => _recordUserActivity(),
                   decoration: InputDecoration(
                     labelText: l10n.editorCounterLabel,
                   ),

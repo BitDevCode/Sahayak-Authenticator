@@ -132,7 +132,7 @@ flutter analyze --fatal-infos
 flutter test --reporter expanded
 
 # Android Kotlin security bridge JVM unit tests
-(cd android && ./gradlew :app:testDebugUnitTest)
+(cd android && gradle wrapper --gradle-version 9.5.0 && ./gradlew :app:testDebugUnitTest)
 
 # Verify locally signed release APKs (configure android/key.properties or SAHAYAK_KEYSTORE_* env vars)
 apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk

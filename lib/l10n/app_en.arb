@@ -215,6 +215,7 @@
   "editorUpdateAccountButton": "Update details",
   "editorRequiredFieldError": "This field is required.",
   "editorInvalidNumberError": "Enter a valid positive number.",
+  "editorSecretClearedOnFailureNote": "For your security, the secret key was cleared. Re-enter it to try saving again.",
   "editorAccountAddedSnackbar": "Account added to vault.",
   "editorAccountUpdatedSnackbar": "Account details updated.",
   "editorScannedPreviewTitle": "Confirm scanned account",
@@ -426,5 +427,7 @@
     }
   },
   "errorFileTooLarge": "Selected file exceeds the 16 MiB security limit.",
-  "errorUnexpected": "An unexpected vault error occurred. Please try again."
+  "errorUnexpected": "An unexpected vault error occurred. Please try again.",
+  "startupErrorTitle": "Unable to start Sahayak",
+  "startupErrorMessage": "Local vault initialization failed. Tap Retry to try again."
 }

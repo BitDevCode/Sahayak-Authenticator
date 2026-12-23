@@ -24,10 +24,11 @@ jobs:
       - name: Install Rust stable toolchain (required for flutter_rust_bridge_codegen)
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Setup Flutter stable (>= 3.41)
+      - name: Setup Flutter 3.50.3
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Verify Flutter and Dart versions
@@ -39,7 +40,7 @@ jobs:
           tool: flutter_rust_bridge_codegen@2.13.0
 
       - name: Fetch Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Generate Flutter-Rust Bridge Dart bindings
         run: flutter_rust_bridge_codegen generate
@@ -88,15 +89,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Setup Flutter stable (for Flutter Gradle plugin loader)
+      - name: Setup Flutter 3.50.3 (for Flutter Gradle plugin loader)
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Fetch Flutter dependencies and generate android/local.properties
         run: |
-          flutter pub get
+          flutter pub get --enforce-lockfile
           FLUTTER_ROOT="$(dirname "$(dirname "$(which flutter)")")"
           printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
 

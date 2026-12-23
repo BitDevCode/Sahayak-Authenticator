@@ -35,6 +35,7 @@ class OtpCountdownRing extends StatelessWidget {
     return RepaintBoundary(
       child: Semantics(
         label: l10n.homeCountdownSemantic(remainingSeconds),
+        excludeSemantics: true,
         child: SizedBox(
           width: size,
           height: size,

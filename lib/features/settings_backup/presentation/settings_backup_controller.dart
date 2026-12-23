@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
-import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
+import 'package:sahayak/core/lifecycle/external_picker_guard.dart';
 import 'package:sahayak/core/platform/android_security_channel.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';

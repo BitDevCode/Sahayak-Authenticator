@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
-import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
+import 'package:sahayak/core/lifecycle/external_picker_guard.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
 import 'package:sahayak/features/vault_setup/domain/password_strength.dart';

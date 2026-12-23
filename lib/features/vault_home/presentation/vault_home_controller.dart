@@ -167,11 +167,15 @@ final class VaultHomeController extends AsyncNotifier<VaultHomeState> {
   int _generation = 0;
   bool _isLocking = false;
   bool _rolloverRefreshInFlight = false;
+  final Set<String> _hotpInFlightIds = <String>{};
 
   VaultHomeRepository get _repo => ref.read(vaultHomeRepositoryProvider);
 
   bool get _isSessionUnlocked =>
       ref.read(vaultSessionProvider).value?.isUnlocked ?? false;
+
+  bool isHotpAdvancing(String accountId) =>
+      _hotpInFlightIds.contains(accountId);
 
   @override
   Future<VaultHomeState> build() async {
@@ -186,6 +190,7 @@ final class VaultHomeController extends AsyncNotifier<VaultHomeState> {
     ref.onDispose(() {
       _generation++;
       _rolloverRefreshInFlight = false;
+      _hotpInFlightIds.clear();
     });
 
     if (!isUnlocked) {
@@ -224,6 +229,7 @@ final class VaultHomeController extends AsyncNotifier<VaultHomeState> {
     _isLocking = true;
     _generation++;
     _rolloverRefreshInFlight = false;
+    _hotpInFlightIds.clear();
     state = const AsyncData(VaultHomeState.empty);
   }
 
@@ -251,28 +257,84 @@ final class VaultHomeController extends AsyncNotifier<VaultHomeState> {
         return;
       }
       state = AsyncError(failure, stack);
+    } catch (_, stack) {
+      if (!ref.mounted ||
+          _generation != activeGen ||
+          _isLocking ||
+          !_isSessionUnlocked) {
+        return;
+      }
+      state = AsyncError(const UnexpectedVaultFailure(), stack);
     }
   }
 
-  Future<void> copyCode({required String rawCode, required String label}) =>
-      _repo.copySensitiveOtp(rawCode: rawCode, label: label);
+  Future<AppFailure?> _runAction(Future<void> Function() action) async {
+    if (_isLocking || !_isSessionUnlocked) {
+      return const VaultLockedFailure();
+    }
+    final activeGen = _generation;
+    try {
+      await action();
+      return null;
+    } on VaultLockedFailure catch (failure) {
+      if (ref.mounted && _generation == activeGen && !_isLocking) {
+        await _handleUnexpectedVaultLocked();
+      }
+      return failure;
+    } on AppFailure catch (failure) {
+      return failure;
+    } catch (_) {
+      return const UnexpectedVaultFailure();
+    }
+  }
 
-  Future<void> togglePin(AccountSummary account) async {
+  Future<AppFailure?> copyCode({
+    required String rawCode,
+    required String label,
+  }) =>
+      _runAction(() => _repo.copySensitiveOtp(rawCode: rawCode, label: label));
+
+  Future<AppFailure?> togglePin(AccountSummary account) => _runAction(() async {
     await _repo.togglePin(account);
-    if (!ref.mounted || _isLocking) return;
-    await refreshAccounts();
+    if (!ref.mounted || _isLocking || !_isSessionUnlocked) return;
+    await _refreshAfterMutation();
+  });
+
+  Future<AppFailure?> incrementHotp(String accountId) async {
+    if (_isLocking || !_isSessionUnlocked) {
+      return const VaultLockedFailure();
+    }
+    if (_hotpInFlightIds.contains(accountId)) {
+      return null;
+    }
+    _hotpInFlightIds.add(accountId);
+    try {
+      return await _runAction(() async {
+        await _repo.incrementHotp(accountId);
+        if (!ref.mounted || _isLocking || !_isSessionUnlocked) return;
+        await _refreshAfterMutation();
+      });
+    } finally {
+      _hotpInFlightIds.remove(accountId);
+    }
   }
 
-  Future<void> incrementHotp(String accountId) async {
-    await _repo.incrementHotp(accountId);
-    if (!ref.mounted || _isLocking) return;
-    await refreshAccounts();
-  }
-
-  Future<void> softDelete(String accountId) async {
+  Future<AppFailure?> softDelete(String accountId) => _runAction(() async {
     await _repo.softDelete(accountId);
-    if (!ref.mounted || _isLocking) return;
-    await refreshAccounts();
+    if (!ref.mounted || _isLocking || !_isSessionUnlocked) return;
+    await _refreshAfterMutation();
+  });
+
+  Future<void> _refreshAfterMutation() async {
+    final activeGen = _generation;
+    final snapshot = await _repo.loadAccountsAndLiveOtps();
+    if (!ref.mounted ||
+        _generation != activeGen ||
+        _isLocking ||
+        !_isSessionUnlocked) {
+      return;
+    }
+    state = AsyncData(snapshot);
   }
 
   void _handleClockTick(int nowUnixS, int activeGen) {

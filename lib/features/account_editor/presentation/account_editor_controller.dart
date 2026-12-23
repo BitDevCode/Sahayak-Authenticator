@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
-import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
+import 'package:sahayak/core/lifecycle/external_picker_guard.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/data/qr_image_decoder.dart';
 import 'package:sahayak/features/vault_home/presentation/vault_home_controller.dart';
@@ -211,12 +211,17 @@ final class AccountEditorController extends Notifier<AccountEditorState> {
       return summary;
     } on AppFailure catch (failure) {
       if (!ref.mounted) return null;
-      state = state.copyWith(isSubmitting: false, failure: failure);
+      state = state.copyWith(
+        isSubmitting: false,
+        clearSecretValidation: true,
+        failure: failure,
+      );
       return null;
     } catch (_) {
       if (!ref.mounted) return null;
       state = state.copyWith(
         isSubmitting: false,
+        clearSecretValidation: true,
         failure: const UnexpectedVaultFailure(),
       );
       return null;

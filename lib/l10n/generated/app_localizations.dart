@@ -763,6 +763,12 @@ abstract class AppLocalizations {
   /// **'Enter a valid positive number.'**
   String get editorInvalidNumberError;
 
+  /// No description provided for @editorSecretClearedOnFailureNote.
+  ///
+  /// In en, this message translates to:
+  /// **'For your security, the secret key was cleared. Re-enter it to try saving again.'**
+  String get editorSecretClearedOnFailureNote;
+
   /// No description provided for @editorAccountAddedSnackbar.
   ///
   /// In en, this message translates to:
@@ -1616,6 +1622,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An unexpected vault error occurred. Please try again.'**
   String get errorUnexpected;
+
+  /// No description provided for @startupErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to start Sahayak'**
+  String get startupErrorTitle;
+
+  /// No description provided for @startupErrorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Local vault initialization failed. Tap Retry to try again.'**
+  String get startupErrorMessage;
 }
 
 class _AppLocalizationsDelegate
