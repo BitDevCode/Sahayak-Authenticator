@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
+import 'package:sahayak/core/lifecycle/user_activity_provider.dart';
 import 'package:sahayak/core/platform/android_security_channel.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
@@ -805,16 +806,16 @@ class SettingsBackupScreen extends ConsumerWidget {
   }
 }
 
-class _ExportConfirmPasswordDialog extends StatefulWidget {
+class _ExportConfirmPasswordDialog extends ConsumerStatefulWidget {
   const _ExportConfirmPasswordDialog();
 
   @override
-  State<_ExportConfirmPasswordDialog> createState() =>
+  ConsumerState<_ExportConfirmPasswordDialog> createState() =>
       _ExportConfirmPasswordDialogState();
 }
 
 class _ExportConfirmPasswordDialogState
-    extends State<_ExportConfirmPasswordDialog> {
+    extends ConsumerState<_ExportConfirmPasswordDialog> {
   final _controller = TextEditingController();
   bool _obscurePassword = true;
 
@@ -854,6 +855,9 @@ class _ExportConfirmPasswordDialogState
             enableSuggestions: false,
             enableIMEPersonalizedLearning: false,
             textInputAction: TextInputAction.done,
+            onChanged: (_) => ref
+                .read(userActivitySignalProvider.notifier)
+                .recordUserActivity(),
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
               labelText: l10n.lockPasswordLabel,
@@ -879,16 +883,16 @@ class _ExportConfirmPasswordDialogState
   }
 }
 
-class _ChangeMasterPasswordDialog extends StatefulWidget {
+class _ChangeMasterPasswordDialog extends ConsumerStatefulWidget {
   const _ChangeMasterPasswordDialog();
 
   @override
-  State<_ChangeMasterPasswordDialog> createState() =>
+  ConsumerState<_ChangeMasterPasswordDialog> createState() =>
       _ChangeMasterPasswordDialogState();
 }
 
 class _ChangeMasterPasswordDialogState
-    extends State<_ChangeMasterPasswordDialog> {
+    extends ConsumerState<_ChangeMasterPasswordDialog> {
   final _formKey = GlobalKey<FormState>();
   final _currentCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
@@ -933,12 +937,16 @@ class _ChangeMasterPasswordDialogState
             mainAxisSize: MainAxisSize.min,
             children: [
               TextFormField(
+                key: const Key('change_pw_current_field'),
                 controller: _currentCtrl,
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
                 enableIMEPersonalizedLearning: false,
                 textInputAction: TextInputAction.next,
+                onChanged: (_) => ref
+                    .read(userActivitySignalProvider.notifier)
+                    .recordUserActivity(),
                 decoration: InputDecoration(
                   labelText: l10n.settingsCurrentPasswordLabel,
                 ),
@@ -948,12 +956,16 @@ class _ChangeMasterPasswordDialogState
               ),
               const SizedBox(height: AppSpacing.s12),
               TextFormField(
+                key: const Key('change_pw_new_field'),
                 controller: _newCtrl,
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
                 enableIMEPersonalizedLearning: false,
                 textInputAction: TextInputAction.next,
+                onChanged: (_) => ref
+                    .read(userActivitySignalProvider.notifier)
+                    .recordUserActivity(),
                 decoration: InputDecoration(
                   labelText: l10n.settingsNewPasswordLabel,
                 ),
@@ -970,12 +982,16 @@ class _ChangeMasterPasswordDialogState
               ),
               const SizedBox(height: AppSpacing.s12),
               TextFormField(
+                key: const Key('change_pw_confirm_field'),
                 controller: _confirmCtrl,
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
                 enableIMEPersonalizedLearning: false,
                 textInputAction: TextInputAction.done,
+                onChanged: (_) => ref
+                    .read(userActivitySignalProvider.notifier)
+                    .recordUserActivity(),
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
                   labelText: l10n.settingsConfirmNewPasswordLabel,

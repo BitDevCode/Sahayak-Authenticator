@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -836,6 +837,115 @@ void main() {
         expect(unknownA.monogram, 'AC');
         expect(unknownA.lightBackgroundArgb, unknownB.lightBackgroundArgb);
         expect(unknownA.darkBackgroundArgb, unknownB.darkBackgroundArgb);
+      },
+    );
+  });
+
+  group('VaultHomeController error handling & HOTP concurrency', () {
+    test(
+      'copyCode, togglePin, incrementHotp, and softDelete return AppFailure and map unknown errors to UnexpectedVaultFailure',
+      () async {
+        const hotpAccount = AccountSummary(
+          id: 'h1',
+          issuer: 'Yubico',
+          accountName: 'admin',
+          otpType: VaultOtpType.hotp,
+          algorithm: VaultHashAlgorithm.sha1,
+          digits: 6,
+          period: 30,
+          counter: 5,
+          tags: [],
+          pinned: false,
+          updatedAt: 1765000000,
+        );
+        final bridge = FakeVaultBridgeClient(
+          exists: true,
+          isUnlocked: true,
+          initialAccounts: const [hotpAccount],
+        );
+        final security = FakeAndroidSecurityChannel();
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+        );
+        addTearDown(container.dispose);
+
+        await container.read(vaultSessionProvider.future);
+        await container.read(vaultHomeControllerProvider.future);
+        final home = container.read(vaultHomeControllerProvider.notifier);
+
+        security.nextCopySensitiveOtpError = StateError('clipboard failed');
+        expect(
+          await home.copyCode(rawCode: '123456', label: 'Yubico'),
+          isA<UnexpectedVaultFailure>(),
+        );
+
+        bridge.nextUpdateMetadataError = StateError('disk write error');
+        expect(
+          await home.togglePin(hotpAccount),
+          isA<UnexpectedVaultFailure>(),
+        );
+
+        bridge.nextIncrementHotpError = const AccountNotFoundFailure();
+        expect(await home.incrementHotp('h1'), isA<AccountNotFoundFailure>());
+        // Counter remains 5 on failure; next advance reaches 6 (not skipped/reused).
+        expect(bridge.accounts.single.counter, 5);
+        expect(await home.incrementHotp('h1'), isNull);
+        expect(bridge.accounts.single.counter, 6);
+
+        bridge.nextSoftDeleteError = const VaultLockedFailure();
+        expect(await home.softDelete('h1'), isA<VaultLockedFailure>());
+        expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+      },
+    );
+
+    test(
+      'incrementHotp blocks concurrent second advance for the same account',
+      () async {
+        const hotpAccount = AccountSummary(
+          id: 'h1',
+          issuer: 'HardwareKey',
+          accountName: 'admin',
+          otpType: VaultOtpType.hotp,
+          algorithm: VaultHashAlgorithm.sha1,
+          digits: 6,
+          period: 30,
+          counter: 0,
+          tags: [],
+          pinned: false,
+          updatedAt: 1765000000,
+        );
+        final bridge = FakeVaultBridgeClient(
+          exists: true,
+          isUnlocked: true,
+          initialAccounts: const [hotpAccount],
+        );
+        final completer = Completer<void>();
+        bridge.incrementHotpCompleter = completer;
+
+        final security = FakeAndroidSecurityChannel();
+        final container = await createContainer(
+          bridge: bridge,
+          security: security,
+        );
+        addTearDown(container.dispose);
+
+        await container.read(vaultSessionProvider.future);
+        await container.read(vaultHomeControllerProvider.future);
+        final home = container.read(vaultHomeControllerProvider.notifier);
+
+        final first = home.incrementHotp('h1');
+        expect(home.isHotpAdvancing('h1'), isTrue);
+
+        // Second advance while first is in flight is blocked immediately.
+        final secondResult = await home.incrementHotp('h1');
+        expect(secondResult, isNull);
+        expect(bridge.accounts.single.counter, 0);
+
+        completer.complete();
+        expect(await first, isNull);
+        expect(home.isHotpAdvancing('h1'), isFalse);
+        expect(bridge.accounts.single.counter, 1);
       },
     );
   });

@@ -382,6 +382,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorInvalidNumberError => 'Enter a valid positive number.';
 
   @override
+  String get editorSecretClearedOnFailureNote =>
+      'For your security, the secret key was cleared. Re-enter it to try saving again.';
+
+  @override
   String get editorAccountAddedSnackbar => 'Account added to vault.';
 
   @override
@@ -878,4 +882,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorUnexpected =>
       'An unexpected vault error occurred. Please try again.';
+
+  @override
+  String get startupErrorTitle => 'Unable to start Sahayak';
+
+  @override
+  String get startupErrorMessage =>
+      'Local vault initialization failed. Tap Retry to try again.';
 }

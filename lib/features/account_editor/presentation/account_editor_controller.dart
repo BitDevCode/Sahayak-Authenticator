@@ -211,12 +211,17 @@ final class AccountEditorController extends Notifier<AccountEditorState> {
       return summary;
     } on AppFailure catch (failure) {
       if (!ref.mounted) return null;
-      state = state.copyWith(isSubmitting: false, failure: failure);
+      state = state.copyWith(
+        isSubmitting: false,
+        clearSecretValidation: true,
+        failure: failure,
+      );
       return null;
     } catch (_) {
       if (!ref.mounted) return null;
       state = state.copyWith(
         isSubmitting: false,
+        clearSecretValidation: true,
         failure: const UnexpectedVaultFailure(),
       );
       return null;

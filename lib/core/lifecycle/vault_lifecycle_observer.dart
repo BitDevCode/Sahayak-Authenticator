@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use // Defer Flutter 3.50 material_ui migration to post-1.0.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sahayak/core/lifecycle/user_activity_provider.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_controller.dart';
 import 'package:sahayak/features/auth_lock/presentation/vault_session_controller.dart';
@@ -336,6 +337,13 @@ class _VaultLifecycleObserverState extends ConsumerState<VaultLifecycleObserver>
         }
       },
     );
+
+    ref.listen<int>(userActivitySignalProvider, (_, _) {
+      final isUnlocked =
+          ref.read(vaultSessionProvider).value?.isUnlocked ?? false;
+      final option = ref.read(appPreferencesProvider).autoLockOption;
+      _resetInactivityTimer(option, isUnlocked);
+    });
 
     return Listener(
       behavior: HitTestBehavior.translucent,

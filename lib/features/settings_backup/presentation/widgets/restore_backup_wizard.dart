@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/lifecycle/user_activity_provider.dart';
 import 'package:sahayak/features/settings_backup/presentation/settings_backup_controller.dart';
 import 'package:sahayak/l10n/generated/app_localizations.dart';
 
@@ -115,17 +116,19 @@ abstract final class RestoreBackupWizard {
   );
 }
 
-class _RestorePasswordDialog extends StatefulWidget {
+class _RestorePasswordDialog extends ConsumerStatefulWidget {
   const _RestorePasswordDialog({required this.title, required this.label});
 
   final String title;
   final String label;
 
   @override
-  State<_RestorePasswordDialog> createState() => _RestorePasswordDialogState();
+  ConsumerState<_RestorePasswordDialog> createState() =>
+      _RestorePasswordDialogState();
 }
 
-class _RestorePasswordDialogState extends State<_RestorePasswordDialog> {
+class _RestorePasswordDialogState
+    extends ConsumerState<_RestorePasswordDialog> {
   final _controller = TextEditingController();
   bool _obscurePassword = true;
 
@@ -161,6 +164,8 @@ class _RestorePasswordDialogState extends State<_RestorePasswordDialog> {
         enableSuggestions: false,
         enableIMEPersonalizedLearning: false,
         textInputAction: TextInputAction.done,
+        onChanged: (_) =>
+            ref.read(userActivitySignalProvider.notifier).recordUserActivity(),
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           labelText: widget.label,

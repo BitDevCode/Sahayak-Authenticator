@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahayak/app/sahayak_app.dart';
+import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
 import 'package:sahayak/core/platform/android_security_channel.dart';
 import 'package:sahayak/core/providers/core_providers.dart';
@@ -13,6 +14,7 @@ import 'package:sahayak/features/auth_lock/presentation/vault_session_controller
 import 'package:sahayak/features/settings_backup/domain/diagnostic_info.dart';
 import 'package:sahayak/features/settings_backup/presentation/app_preferences_controller.dart';
 import 'package:sahayak/features/vault_home/presentation/widgets/countdown_ring.dart';
+import 'package:sahayak/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_vault_bridge_client.dart';
@@ -1438,6 +1440,280 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Cryptography & Privacy Audit'), findsNothing);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'VaultHomeScreen shows localized error snackbars on copy, pin, HOTP, and delete failures without false success feedback',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-hotp',
+            issuer: 'Yubico',
+            accountName: 'admin',
+            otpType: VaultOtpType.hotp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 3,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+      await pumpApp(tester, bridge: bridge, security: security);
+
+      // Copy failure must not show Copied pill or copy success snackbar.
+      security.nextCopySensitiveOtpError = StateError('clipboard unavailable');
+      await tester.tap(find.byKey(const Key('account_card_acc-hotp')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('An unexpected vault error occurred. Please try again.'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('account_copied_pill_acc-hotp')),
+        findsNothing,
+      );
+      expect(
+        find.text('Code copied. Clipboard auto-clears in 30 seconds.'),
+        findsNothing,
+      );
+
+      // HOTP failure must not show HOTP advanced snackbar.
+      bridge.nextIncrementHotpError = const AccountNotFoundFailure();
+      await tester.tap(find.byKey(const Key('hotp_next_button_acc-hotp')));
+      await tester.pumpAndSettle();
+      expect(find.text('That account could not be found.'), findsOneWidget);
+      expect(find.text('Generated next HOTP code.'), findsNothing);
+
+      // Pin failure from bottom sheet shows error snackbar.
+      bridge.nextUpdateMetadataError = StateError('io failed');
+      await tester.longPress(find.byKey(const Key('account_card_acc-hotp')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pin to top'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('An unexpected vault error occurred. Please try again.'),
+        findsOneWidget,
+      );
+
+      // Delete failure shows error snackbar and suppresses deleted snackbar.
+      bridge.nextSoftDeleteError = StateError('delete failed');
+      await tester.longPress(find.byKey(const Key('account_card_acc-hotp')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('An unexpected vault error occurred. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Account removed from vault.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'AccountEditorSheet clears secret before saveManual, focuses secret field, and explains secret was cleared on failure',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(exists: true, isUnlocked: true);
+      final security = FakeAndroidSecurityChannel();
+      await pumpApp(tester, bridge: bridge, security: security);
+
+      await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('editor_issuer_field')),
+        'GitHub',
+      );
+      await tester.enterText(
+        find.byKey(const Key('editor_account_name_field')),
+        'dev@example.org',
+      );
+      await tester.enterText(
+        find.byKey(const Key('editor_secret_field')),
+        'JBSWY3DPEHPK3PXP',
+      );
+      await tester.pump();
+
+      bridge.nextAddManualError = StateError('write failed');
+      await tester.tap(find.byKey(const Key('editor_save_button')));
+      await tester.pumpAndSettle();
+
+      final secretField = tester.widget<TextFormField>(
+        find.byKey(const Key('editor_secret_field')),
+      );
+      expect(secretField.controller!.text, isEmpty);
+      expect(
+        find.byKey(const Key('editor_secret_cleared_notice')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.byKey(const Key('editor_secret_field')),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    '30s auto-lock timer resets on typing in unlocked screens, sheets, and dialogs, ignores programmatic clears and clock ticks, and locks on idle',
+    (tester) async {
+      final bridge = FakeVaultBridgeClient(
+        exists: true,
+        isUnlocked: true,
+        initialAccounts: const [
+          AccountSummary(
+            id: 'acc-1',
+            issuer: 'GitHub',
+            accountName: 'dev@example.org',
+            otpType: VaultOtpType.totp,
+            algorithm: VaultHashAlgorithm.sha1,
+            digits: 6,
+            period: 30,
+            counter: 0,
+            tags: [],
+            pinned: false,
+            updatedAt: 1765000000,
+          ),
+        ],
+      );
+      final security = FakeAndroidSecurityChannel();
+      await pumpApp(
+        tester,
+        bridge: bridge,
+        security: security,
+        initialPrefs: const {'sahayak_pref_auto_lock': 'thirtySeconds'},
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SahayakApp)),
+      );
+
+      // Wait 20s (clock ticks every 1s must not extend timeout), then type in search.
+      await tester.pump(const Duration(seconds: 20));
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isTrue);
+
+      await tester.enterText(find.byKey(const Key('home_search_field')), 'Git');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 20));
+      // 40s total since start, but only 20s since typing -> still unlocked.
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isTrue);
+
+      // Programmatic controller clear must NOT reset inactivity timer.
+      final searchField = tester.widget<TextField>(
+        find.byKey(const Key('home_search_field')),
+      );
+      searchField.controller!.clear();
+      await tester.pump();
+
+      // Open AccountEditorSheet and type via onChanged after 20s -> resets timer.
+      await tester.tap(find.byKey(const Key('home_add_account_fab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('scanner_enter_manual_button')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 20));
+      await tester.enterText(
+        find.byKey(const Key('editor_issuer_field')),
+        'Proton',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 20));
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isTrue);
+
+      // Close sheet, navigate to Settings -> Change password dialog and type.
+      Navigator.of(
+        tester.element(find.byKey(const Key('editor_issuer_field'))),
+      ).pop();
+      await tester.pumpAndSettle();
+      Navigator.of(
+        tester.element(find.byKey(const Key('scanner_enter_manual_button'))),
+      ).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('nav_settings_destination')));
+      await tester.pumpAndSettle();
+      final changePwTile = find.text('Change master password');
+      await tester.ensureVisible(changePwTile);
+      await tester.pumpAndSettle();
+      await tester.tap(changePwTile);
+      await tester.pumpAndSettle();
+
+      await tester.pump(const Duration(seconds: 20));
+      await tester.enterText(
+        find.byKey(const Key('change_pw_current_field')),
+        'abc',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 20));
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isTrue);
+
+      // Programmatic controller clear must NOT reset the inactivity timer.
+      final pwField = tester.widget<TextFormField>(
+        find.byKey(const Key('change_pw_current_field')),
+      );
+      pwField.controller!.clear();
+      await tester.pump();
+
+      // Remaining 11s finishes the 30s idle window from the last user keystroke.
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+      expect(container.read(vaultSessionProvider).value?.isUnlocked, isFalse);
+    },
+  );
+
+  testWidgets(
+    'SahayakBootstrap shows localized StartupErrorApp on startup failure and recovers on Retry',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var failOnce = true;
+
+      await tester.pumpWidget(
+        SahayakBootstrap(
+          securityChannel: FakeAndroidSecurityChannel(),
+          initializeDependencies: () async {
+            if (failOnce) {
+              failOnce = false;
+              throw StateError('bridge init failed');
+            }
+            return (
+              prefs: prefs,
+              vaultPaths: const VaultPaths(
+                vaultFilePath: '/tmp/boot_vault.sahayak',
+                backoffStatePath: '/tmp/boot_backoff.json',
+              ),
+            );
+          },
+          appBuilder: (_, _) => const MaterialApp(
+            home: Scaffold(body: Text('Bootstrapped Ready')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unable to start Sahayak'), findsOneWidget);
+      expect(find.byKey(const Key('startup_retry_button')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('startup_retry_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bootstrapped Ready'), findsOneWidget);
     },
   );
 }

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sahayak/app/theme/app_spacing.dart';
 import 'package:sahayak/core/errors/app_failure.dart';
 import 'package:sahayak/core/ffi/vault_models.dart';
+import 'package:sahayak/core/lifecycle/user_activity_provider.dart';
 import 'package:sahayak/core/lifecycle/vault_lifecycle_observer.dart';
 import 'package:sahayak/features/account_editor/presentation/account_editor_sheet.dart';
 import 'package:sahayak/features/settings_backup/domain/app_preferences.dart';
@@ -40,6 +41,12 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
     super.dispose();
   }
 
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _onCardTap(AccountOtpView item, bool isMasked) async {
     final l10n = AppLocalizations.of(context);
     if (isMasked) {
@@ -48,10 +55,14 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
       return;
     }
 
-    await ref
+    final failure = await ref
         .read(vaultHomeControllerProvider.notifier)
         .copyCode(rawCode: item.liveOtp.rawCode, label: item.account.issuer);
     if (!mounted) return;
+    if (failure != null) {
+      _showSnackBar(failure.localizedMessage(l10n));
+      return;
+    }
 
     unawaited(HapticFeedback.lightImpact());
     _copiedResetTimer?.cancel();
@@ -61,24 +72,32 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
       setState(() => _copiedAccountId = null);
     });
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.homeCodeCopiedSnackbar)));
+    _showSnackBar(l10n.homeCodeCopiedSnackbar);
+  }
+
+  Future<void> _advanceHotp(AccountSummary account) async {
+    final controller = ref.read(vaultHomeControllerProvider.notifier);
+    if (controller.isHotpAdvancing(account.id)) return;
+    final l10n = AppLocalizations.of(context);
+    final failure = await controller.incrementHotp(account.id);
+    if (!mounted) return;
+    if (failure != null) {
+      _showSnackBar(failure.localizedMessage(l10n));
+      return;
+    }
+    _showSnackBar(l10n.homeHotpAdvancedSnackbar);
   }
 
   Future<void> _openAddScanner() async {
     final l10n = AppLocalizations.of(context);
     final added = await context.push<bool>('/vault/add');
     if (!mounted || added != true) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.editorAccountAddedSnackbar)));
+    _showSnackBar(l10n.editorAccountAddedSnackbar);
   }
 
   Future<void> _openAccountActions(AccountOtpView item) async {
     final l10n = AppLocalizations.of(context);
     final account = item.account;
-    final messenger = ScaffoldMessenger.of(context);
 
     await showModalBottomSheet<void>(
       context: context,
@@ -94,9 +113,11 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
               title: Text(account.pinned ? l10n.actionUnpin : l10n.actionPin),
               onTap: () async {
                 Navigator.of(sheetContext).pop();
-                await ref
+                final failure = await ref
                     .read(vaultHomeControllerProvider.notifier)
                     .togglePin(account);
+                if (!mounted || failure == null) return;
+                _showSnackBar(failure.localizedMessage(l10n));
               },
             ),
             ListTile(
@@ -109,9 +130,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                   editingAccount: account,
                 );
                 if (mounted && updated == true) {
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(l10n.editorAccountUpdatedSnackbar)),
-                  );
+                  _showSnackBar(l10n.editorAccountUpdatedSnackbar);
                 }
               },
             ),
@@ -121,14 +140,7 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                 title: Text(l10n.actionNextHotpCode),
                 onTap: () async {
                   Navigator.of(sheetContext).pop();
-                  await ref
-                      .read(vaultHomeControllerProvider.notifier)
-                      .incrementHotp(account.id);
-                  if (mounted) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(l10n.homeHotpAdvancedSnackbar)),
-                    );
-                  }
+                  await _advanceHotp(account);
                 },
               ),
             ListTile(
@@ -177,11 +189,15 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    await ref.read(vaultHomeControllerProvider.notifier).softDelete(account.id);
+    final failure = await ref
+        .read(vaultHomeControllerProvider.notifier)
+        .softDelete(account.id);
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l10n.homeAccountDeletedSnackbar)));
+    if (failure != null) {
+      _showSnackBar(failure.localizedMessage(l10n));
+      return;
+    }
+    _showSnackBar(l10n.homeAccountDeletedSnackbar);
   }
 
   Future<void> _lockVaultNow() {
@@ -206,8 +222,10 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
     return TextField(
       key: const Key('home_search_field'),
       controller: _searchController,
-      onChanged: (value) =>
-          ref.read(searchQueryProvider.notifier).setQuery(value),
+      onChanged: (value) {
+        ref.read(userActivitySignalProvider.notifier).recordUserActivity();
+        ref.read(searchQueryProvider.notifier).setQuery(value);
+      },
       decoration: InputDecoration(
         hintText: l10n.homeSearchHint,
         filled: true,
@@ -436,11 +454,8 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                                       _copiedAccountId == item.account.id,
                                   onTap: () => _onCardTap(item, isMasked),
                                   onLongPress: () => _openAccountActions(item),
-                                  onIncrementHotp: () => ref
-                                      .read(
-                                        vaultHomeControllerProvider.notifier,
-                                      )
-                                      .incrementHotp(item.account.id),
+                                  onIncrementHotp: () =>
+                                      unawaited(_advanceHotp(item.account)),
                                 );
                               },
                             );
@@ -476,9 +491,8 @@ class _VaultHomeScreenState extends ConsumerState<VaultHomeScreen> {
                                 justCopied: _copiedAccountId == item.account.id,
                                 onTap: () => _onCardTap(item, isMasked),
                                 onLongPress: () => _openAccountActions(item),
-                                onIncrementHotp: () => ref
-                                    .read(vaultHomeControllerProvider.notifier)
-                                    .incrementHotp(item.account.id),
+                                onIncrementHotp: () =>
+                                    unawaited(_advanceHotp(item.account)),
                               );
                             },
                           );
