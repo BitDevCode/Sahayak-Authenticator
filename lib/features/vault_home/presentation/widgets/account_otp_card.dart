@@ -74,6 +74,68 @@ class AccountOtpCard extends StatelessWidget {
     );
     final isAmoled = colorScheme.surface == Colors.black;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final trailingAction = justCopied && !isMasked
+        ? Material(
+            key: Key('account_copied_pill_${account.id}'),
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: AppSpacing.minTouchTarget,
+                  minHeight: AppSpacing.minTouchTarget,
+                ),
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusPill,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s12,
+                        vertical: AppSpacing.s4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                          const SizedBox(width: AppSpacing.s4),
+                          Text(
+                            l10n.homeCodeCopiedPill,
+                            maxLines: 1,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : IconButton(
+            key: Key('account_action_button_${account.id}'),
+            tooltip: isMasked ? l10n.actionRevealCode : l10n.actionCopyCode,
+            onPressed: onTap,
+            icon: Icon(
+              isMasked
+                  ? Icons.visibility_outlined
+                  : Icons.content_copy_outlined,
+              size: 20,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          );
 
     return Semantics(
       container: true,
@@ -245,87 +307,14 @@ class AccountOtpCard extends StatelessWidget {
                               account.accountName,
                             ),
                       excludeSemantics: true,
-                      child: AnimatedSwitcher(
-                        duration: disableAnimations
-                            ? Duration.zero
-                            : const Duration(milliseconds: 200),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        child: justCopied && !isMasked
-                            ? Material(
-                                key: Key('account_copied_pill_${account.id}'),
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: onTap,
-                                  borderRadius: BorderRadius.circular(
-                                    AppSpacing.radiusPill,
-                                  ),
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minWidth: AppSpacing.minTouchTarget,
-                                      minHeight: AppSpacing.minTouchTarget,
-                                    ),
-                                    child: Center(
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: colorScheme.primaryContainer,
-                                          borderRadius: BorderRadius.circular(
-                                            AppSpacing.radiusPill,
-                                          ),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.s12,
-                                            vertical: AppSpacing.s4,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.check_rounded,
-                                                size: 16,
-                                                color: colorScheme
-                                                    .onPrimaryContainer,
-                                              ),
-                                              const SizedBox(
-                                                width: AppSpacing.s4,
-                                              ),
-                                              Text(
-                                                l10n.homeCodeCopiedPill,
-                                                maxLines: 1,
-                                                style: theme
-                                                    .textTheme
-                                                    .labelMedium
-                                                    ?.copyWith(
-                                                      color: colorScheme
-                                                          .onPrimaryContainer,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : IconButton(
-                                key: Key('account_action_button_${account.id}'),
-                                tooltip: isMasked
-                                    ? l10n.actionRevealCode
-                                    : l10n.actionCopyCode,
-                                onPressed: onTap,
-                                icon: Icon(
-                                  isMasked
-                                      ? Icons.visibility_outlined
-                                      : Icons.content_copy_outlined,
-                                  size: 20,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                      ),
+                      child: disableAnimations
+                          ? trailingAction
+                          : AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              child: trailingAction,
+                            ),
                     ),
                   ],
                 ),

@@ -1484,6 +1484,10 @@ void main() {
         find.text('Code copied. Clipboard auto-clears in 30 seconds.'),
         findsNothing,
       );
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('account_card_acc-hotp'))),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
 
       // HOTP failure must not show HOTP advanced snackbar.
       bridge.nextIncrementHotpError = const AccountNotFoundFailure();
@@ -1491,6 +1495,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('That account could not be found.'), findsOneWidget);
       expect(find.text('Generated next HOTP code.'), findsNothing);
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('account_card_acc-hotp'))),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
 
       // Pin failure from bottom sheet shows error snackbar.
       bridge.nextUpdateMetadataError = StateError('io failed');
@@ -1502,6 +1510,10 @@ void main() {
         find.text('An unexpected vault error occurred. Please try again.'),
         findsOneWidget,
       );
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const Key('account_card_acc-hotp'))),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
 
       // Delete failure shows error snackbar and suppresses deleted snackbar.
       bridge.nextSoftDeleteError = StateError('delete failed');
@@ -1575,6 +1587,10 @@ void main() {
   testWidgets(
     '30s auto-lock timer resets on typing in unlocked screens, sheets, and dialogs, ignores programmatic clears and clock ticks, and locks on idle',
     (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final bridge = FakeVaultBridgeClient(
         exists: true,
         isUnlocked: true,
@@ -1826,16 +1842,23 @@ void main() {
         clock: () => nowUnixS,
       );
 
-      // Copied pill AnimatedSwitcher uses Duration.zero when disableAnimations is true.
+      // Copied pill renders directly without AnimatedSwitcher / FadeTransition when disableAnimations is true.
       await tester.tap(find.byKey(const Key('account_card_acc-1')));
       await tester.pump();
-      final switcher = tester.widget<AnimatedSwitcher>(
+      expect(
         find.descendant(
           of: find.byKey(const Key('account_card_acc-1')),
           matching: find.byType(AnimatedSwitcher),
         ),
+        findsNothing,
       );
-      expect(switcher.duration, Duration.zero);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('account_card_acc-1')),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
       expect(
         find.byKey(const Key('account_copied_pill_acc-1')),
         findsOneWidget,
