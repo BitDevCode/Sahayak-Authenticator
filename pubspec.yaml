@@ -1,7 +1,7 @@
 name: sahayak
 description: "Sahayak — Offline-first, zero-knowledge, F-Droid-pure 2FA/TOTP authenticator."
 publish_to: none
-version: 1.1.0+3
+version: 1.1.1+4
 
 environment:
   sdk: ">=3.9.0 <4.0.0"

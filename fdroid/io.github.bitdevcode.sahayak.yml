@@ -19,7 +19,7 @@ Builds:
     subdir: android
     output: ../build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
     srclibs:
-      - flutter@3.50.2
+      - flutter@3.50.3
     ndk: 28.2.13676358
     prebuild:
       - export PUB_CACHE="$PWD/.pub-cache"
@@ -32,7 +32,7 @@ Builds:
       - cargo install --locked flutter_rust_bridge_codegen --version 2.13.0
       - cd ..
       - flutter config --no-analytics
-      - flutter pub get
+      - flutter pub get --enforce-lockfile
       - flutter_rust_bridge_codegen generate
       - test -f rust/bridge/src/frb_generated.rs
       - flutter gen-l10n
